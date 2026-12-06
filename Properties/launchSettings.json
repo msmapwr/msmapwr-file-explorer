@@ -1,9 +1,9 @@
 {
   "profiles": {
-    "MFE (Package)": {
+    "Msmapwr File Explorer (Package)": {
       "commandName": "MsixPackage"
     },
-    "MFE (Unpackaged)": {
+    "Msmapwr File Explorer (Unpackaged)": {
       "commandName": "Project"
     }
   }

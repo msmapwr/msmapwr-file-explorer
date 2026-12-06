@@ -1,4 +1,4 @@
-# MFE
+# Msmapwr File Explorer
 
 面向 Windows 11 x64 的双栏文件管理器原型，使用 C#、WinUI 3 和 Fluent Design。
 
