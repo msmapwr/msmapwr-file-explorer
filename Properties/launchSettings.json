@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "MFE (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "MFE (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
