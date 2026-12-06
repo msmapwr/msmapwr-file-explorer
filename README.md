@@ -1,19 +1,28 @@
 # Msmapwr File Explorer
 
-面向 Windows 11 x64 的双栏文件管理器原型，使用 C#、WinUI 3 和 Fluent Design。
+Windows 11 x64 双栏本地文件管理器原型，使用 C#、WinUI 3 和系统 Fluent 控件。
 
-## 开发环境
+## 运行
 
-项目使用 .NET 11 SDK，已用 WinApp CLI 0.8.0 验证。启用 Windows 开发人员模式后，在仓库根目录运行：
+安装 .NET 11 SDK 和 WinApp CLI，开启 Windows 开发人员模式。在仓库根目录执行：
 
 ```powershell
-dotnet build -p:Platform=x64
 winapp run . --arch x64 --devtools off
-winapp run . --arch x64 -c Release --devtools off
 ```
 
-## 原型范围
+性能验证使用 Release 配置：
 
-- 首先验证本地磁盘的双栏浏览、冷启动和目录切换。
-- 随后在专用测试目录验证可取消的批量复制和移动。
-- 使用 Release 构建，在同一台电脑和同一批文件上与 Windows 资源管理器对比。
+```powershell
+winapp run . -c Release --arch x64 --devtools off
+```
+
+## 使用双栏
+
+- 两栏分别维护地址、选择、历史和排序。输入本地绝对路径，按 Enter 导航。双击或选中后按 Enter 打开目录或文件。F6 将焦点移到另一栏的地址框。
+- 使用后退、前进、上一级和刷新按钮浏览。列表显示文件名、文件夹类型或大小、修改时间。排序优先列出文件夹，可选名称升序、大小降序或修改时间降序。
+- 在来源栏用 Ctrl 或 Shift 多选，确认另一栏的目标路径，点击来源栏的“复制到对栏”或“移动到对栏”。Windows 负责传输进度、冲突处理与取消。传输中可以继续浏览。
+- 取消后，两栏会刷新。已经完成的项目可能留在目标端，移动时请同时检查两端。底部状态显示本批操作的结果。
+
+## 开发与验证
+
+[开发计划与验收记录](DEVELOPMENT_PLAN.md) 说明实施顺序、测试数据、性能基线和测量限制。项目规则见 [AGENTS.md](AGENTS.md)。
