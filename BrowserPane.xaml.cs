@@ -23,7 +23,7 @@ public sealed partial class BrowserPane : UserControl
     private bool transferBusy;
     private FileEntry[] committed = [];
     private bool refreshPending;
-    public bool DestinationReady => read is null && Location is not null &&
+    public bool AddressConfirmed => read is null && Location is not null &&
         StringComparer.OrdinalIgnoreCase.Equals(Address.Text, Location);
     public string? Location => position < 0 ? null : history[position];
     public event Action<BrowserPane, bool>? Transfer;
@@ -31,11 +31,13 @@ public sealed partial class BrowserPane : UserControl
     public BrowserPane()
     {
         InitializeComponent();
+        PreviewKeyDown += PaneKeyDown;
         Entries.AddHandler(DoubleTappedEvent, new DoubleTappedEventHandler(OpenDouble), true);
     }
 
     public void Initialize(string side, string path)
     {
+        Address.TextChanged += (_, _) => UpdateButtons();
         Heading.Text = side;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Address, side + "地址");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Entries, side + "文件");
@@ -45,7 +47,19 @@ public sealed partial class BrowserPane : UserControl
     public void FocusAddress() { Address.Focus(FocusState.Keyboard); Address.SelectAll(); }
     public FileEntry[] Selection() => Entries.SelectedItems.Cast<FileEntry>().ToArray();
     public void SetBusy(bool busy) { transferBusy = busy; UpdateButtons(); }
-    private void UpdateButtons() => Copy.IsEnabled = Move.IsEnabled = !transferBusy && read is null && Entries.SelectedItems.Count > 0;
+    private void UpdateButtons()
+    {
+        Copy.IsEnabled = Move.IsEnabled = !transferBusy && AddressConfirmed && Entries.SelectedItems.Count > 0;
+        Sort.IsEnabled = read is null;
+    }
+
+    private void ShowCount()
+    {
+        int count = Entries.SelectedItems.Count;
+        Status.Text = committed.Length == 0 ? "空文件夹" : $"{committed.Length:N0} 项";
+        if (count > 0) Status.Text += $"，已选 {count:N0} 项";
+    }
+
     public Task Refresh()
     {
         if (read is null)
@@ -53,12 +67,46 @@ public sealed partial class BrowserPane : UserControl
         refreshPending = true;
         return Task.CompletedTask;
     }
-    private void SelectionChanged(object sender, SelectionChangedEventArgs args) => UpdateButtons();
+    private void SelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (read != null) return;
+        UpdateButtons();
+        ShowCount();
+    }
     private void CopyClick(object sender, RoutedEventArgs args) => Transfer?.Invoke(this, false);
     private void MoveClick(object sender, RoutedEventArgs args) => Transfer?.Invoke(this, true);
 
-    private async Task Navigate(string path, int? target = null)
+    private static FileEntry[] SortEntries(IEnumerable<FileEntry> rows, int sort)
     {
+        var ordered = rows.OrderByDescending(x => x.Folder);
+        if (sort == 1) ordered = ordered.ThenByDescending(x => x.Size);
+        if (sort == 2) ordered = ordered.ThenByDescending(x => x.Modified);
+        return ordered.ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+    }
+
+    private void RestoreSelection(HashSet<string> selected)
+    {
+        if (selected.Count == 0) return;
+        int index = 0;
+        while (index < committed.Length)
+        {
+            if (!selected.Contains(committed[index].Path))
+            {
+                index++;
+                continue;
+            }
+            int start = index++;
+            while (index < committed.Length && selected.Contains(committed[index].Path)) index++;
+            Entries.SelectRange(new Microsoft.UI.Xaml.Data.ItemIndexRange(start, (uint)(index - start)));
+        }
+        if (Entries.SelectedItem != null) Entries.ScrollIntoView(Entries.SelectedItem);
+    }
+
+    private async Task Navigate(string path, int? target = null, bool sortOnly = false)
+    {
+        var focused = FocusManager.GetFocusedElement(XamlRoot);
+        if (ReferenceEquals(focused, Sort) || focused is ListViewItem item && Entries.IndexFromContainer(item) >= 0)
+            Address.Focus(FocusState.Programmatic);
         read?.Cancel();
         using var request = new CancellationTokenSource();
         read = request;
@@ -66,18 +114,24 @@ public sealed partial class BrowserPane : UserControl
         var token = request.Token;
         var sort = Sort.SelectedIndex;
 
-        Status.Text = "正在读取…";
+        var snapshot = committed;
+        var selected = sortOnly ? Selection().Select(item => item.Path).ToHashSet(StringComparer.Ordinal) : null;
+        var initialAddress = Address.Text;
+        bool preserveDraft = target == position && initialAddress != Location;
+        Status.Text = sortOnly ? "正在排序…" : "正在读取…";
         try
         {
             path = path.Trim().Trim('"');
             if (!Path.IsPathFullyQualified(path)) throw new IOException("请输入完整的本地目录路径。");
             path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-            if (path.Length < 3 || !char.IsAsciiLetter(path[0]) || path[1..3] != @":\" ||
-                new DriveInfo(path[..3]).DriveType == DriveType.Network)
+            if (path.Length < 3 || !char.IsAsciiLetter(path[0]) || path[1..3] != @":\")
                 throw new IOException("请输入本机磁盘路径。");
             var folder = new DirectoryInfo(path);
             var items = await Task.Run(() =>
             {
+                if (sortOnly) return SortEntries(snapshot, sort);
+                if (new DriveInfo(path[..3]).DriveType == DriveType.Network)
+                    throw new IOException("请输入本机磁盘路径。");
                 List<FileEntry> rows = [];
                 foreach (var file in folder.EnumerateFileSystemInfos())
                 {
@@ -93,11 +147,8 @@ public sealed partial class BrowserPane : UserControl
                         });
                     }
                 }
-                var ordered = rows.OrderByDescending(x => x.Folder);
-                if (sort == 1) ordered = ordered.ThenByDescending(x => x.Size);
-                if (sort == 2) ordered = ordered.ThenByDescending(x => x.Modified);
                 token.ThrowIfCancellationRequested();
-                return ordered.ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+                return SortEntries(rows, sort);
             }, token);
             if (read != request) return;
             if (target.HasValue) position = target.Value;
@@ -109,15 +160,16 @@ public sealed partial class BrowserPane : UserControl
             }
             committed = items;
             Entries.ItemsSource = items;
-            Address.Text = path;
-            Status.Text = items.Length == 0 ? "空文件夹" : $"{items.Length:N0} 项";
+            if (selected != null) RestoreSelection(selected);
+            if (!preserveDraft && Address.Text == initialAddress) Address.Text = path;
+            ShowCount();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             if (read != request) return;
             Entries.ItemsSource = committed;
-            Address.Text = Location ?? path;
+            if (!preserveDraft && Address.Text == initialAddress) Address.Text = Location ?? path;
             Status.Text = error.Message;
         }
         finally
@@ -139,13 +191,68 @@ public sealed partial class BrowserPane : UserControl
 
     private async void AddressKey(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key == VirtualKey.Enter) { e.Handled = true; await Navigate(Address.Text); }
+        if (e.Key == VirtualKey.Escape && Location is string current)
+        {
+            e.Handled = true;
+            Address.Text = current;
+            Address.SelectAll();
+        }
+        if (e.Key == VirtualKey.Enter)
+        {
+            e.Handled = true;
+            await Navigate(Address.Text);
+        }
     }
-    private async void BackClick(object sender, RoutedEventArgs e) { if (position > 0) await Navigate(history[position - 1], position - 1); }
-    private async void ForwardClick(object sender, RoutedEventArgs e) { if (position + 1 < history.Count) await Navigate(history[position + 1], position + 1); }
-    private async void UpClick(object sender, RoutedEventArgs e) { if (Location is string path && Directory.GetParent(path) is { } parent) await Navigate(parent.FullName); }
+    private void PaneKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        static bool Down(VirtualKey key) =>
+            Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key)
+                .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+
+        if (e.Key is not (VirtualKey.L or VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.F5))
+            return;
+        bool control = Down(VirtualKey.Control);
+        bool alt = Down(VirtualKey.Menu);
+        if (Down(VirtualKey.Shift) || control && alt) return;
+        bool handle = e.Key switch
+        {
+            VirtualKey.L => control,
+            VirtualKey.Up or VirtualKey.Left or VirtualKey.Right => alt,
+            VirtualKey.F5 => !control && !alt,
+            _ => false
+        };
+        if (!handle) return;
+        e.Handled = true;
+        NavigateByKey(e.Key);
+    }
+
+    private void NavigateByKey(VirtualKey key)
+    {
+        switch (key)
+        {
+            case VirtualKey.L: FocusAddress(); break;
+            case VirtualKey.Left when position > 0:
+                _ = Navigate(history[position - 1], position - 1);
+                break;
+            case VirtualKey.Right when position + 1 < history.Count:
+                _ = Navigate(history[position + 1], position + 1);
+                break;
+            case VirtualKey.Up when Location is string path && Directory.GetParent(path) is { } parent:
+                _ = Navigate(parent.FullName);
+                break;
+            case VirtualKey.F5: _ = Refresh(); break;
+        }
+    }
+
+    private void BackClick(object sender, RoutedEventArgs e) => NavigateByKey(VirtualKey.Left);
+    private void ForwardClick(object sender, RoutedEventArgs e) => NavigateByKey(VirtualKey.Right);
+    private void UpClick(object sender, RoutedEventArgs e) => NavigateByKey(VirtualKey.Up);
     private async void RefreshClick(object sender, RoutedEventArgs e) => await Refresh();
-    private async void SortChanged(object sender, SelectionChangedEventArgs e) { if (Location is string path) await Navigate(path, position); }
+
+    private async void SortChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (Location is string path) await Navigate(path, position, sortOnly: true);
+    }
 
     private async void OpenDouble(object sender, DoubleTappedRoutedEventArgs e)
     {

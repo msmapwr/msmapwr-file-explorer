@@ -40,8 +40,8 @@ public sealed partial class MainPage : Page
     {
         var other = source == LeftPane ? RightPane : LeftPane;
         var selected = source.Selection();
-        if (busy || selected.Length == 0) return;
-        if (!other.DestinationReady || other.Location is not string destination)
+        if (busy || !source.AddressConfirmed || selected.Length == 0) return;
+        if (!other.AddressConfirmed || other.Location is not string destination)
         {
             Operation.Text = "请在对栏确认地址并等待目录加载完成。";
             return;

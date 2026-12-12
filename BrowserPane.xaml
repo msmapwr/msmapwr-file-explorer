@@ -7,11 +7,11 @@
     <Button x:Name="Move" Grid.Column="2" Content="移动到对栏" Click="MoveClick" IsEnabled="False"/>
    </Grid>
    <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="4">
-    <Button x:Name="Back" Click="BackClick" AutomationProperties.Name="后退" ToolTipService.ToolTip="后退" IsEnabled="False"><SymbolIcon Symbol="Back"/></Button>
-    <Button x:Name="Forward" Grid.Column="1" Click="ForwardClick" AutomationProperties.Name="前进" ToolTipService.ToolTip="前进" IsEnabled="False"><SymbolIcon Symbol="Forward"/></Button>
-    <Button Grid.Column="2" Click="UpClick" AutomationProperties.Name="上一级" ToolTipService.ToolTip="上一级"><SymbolIcon Symbol="Up"/></Button>
+    <Button x:Name="Back" Click="BackClick" AutomationProperties.Name="后退" ToolTipService.ToolTip="后退 (Alt+←)" IsEnabled="False"><SymbolIcon Symbol="Back"/></Button>
+    <Button x:Name="Forward" Grid.Column="1" Click="ForwardClick" AutomationProperties.Name="前进" ToolTipService.ToolTip="前进 (Alt+→)" IsEnabled="False"><SymbolIcon Symbol="Forward"/></Button>
+    <Button Grid.Column="2" Click="UpClick" AutomationProperties.Name="上一级" ToolTipService.ToolTip="上一级 (Alt+↑)"><SymbolIcon Symbol="Up"/></Button>
     <TextBox x:Name="Address" Grid.Column="3" KeyDown="AddressKey" AutomationProperties.Name="目录地址" PlaceholderText="输入本地路径"/>
-    <Button Grid.Column="4" Click="RefreshClick" AutomationProperties.Name="刷新" ToolTipService.ToolTip="刷新"><SymbolIcon Symbol="Refresh"/></Button>
+    <Button Grid.Column="4" Click="RefreshClick" AutomationProperties.Name="刷新" ToolTipService.ToolTip="刷新 (F5)"><SymbolIcon Symbol="Refresh"/></Button>
    </Grid>
    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Padding="10,0">
     <TextBlock Text="文件名" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"/>
