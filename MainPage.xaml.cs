@@ -13,12 +13,15 @@ public sealed partial class MainPage : Page
     private Task<DriveOverview[]>? driveRead;
     private bool hideSidebar;
     private bool busy;
+    private bool dialogOpen;
+    private CancellationTokenSource? copying;
 
     public MainPage() => InitializeComponent();
 
     internal bool ProtectTransferOnClose()
     {
-        if (busy) Operation.Text = "传输正在进行。请等待完成，或在 Windows 传输窗口中取消后关闭。";
+        if (copying != null) Operation.Text = "请等待复制完成或点击取消复制。";
+        else if (busy) Operation.Text = "传输正在进行。请等待完成，或在 Windows 传输窗口中取消后关闭。";
         return busy;
     }
 
@@ -116,7 +119,7 @@ public sealed partial class MainPage : Page
     private void UpdateToolbar()
     {
         var other = rightFocused ? LeftPane : RightPane;
-        Copy.IsEnabled = Move.IsEnabled = !busy && Active.CanTransfer && other.AddressConfirmed;
+        Advanced.IsEnabled = Copy.IsEnabled = Move.IsEnabled = !busy && Active.CanTransfer && other.AddressConfirmed;
     }
 
     private void ComputerClick(object sender, RoutedEventArgs args) => Active.OpenLocation(BrowserPane.Computer);
@@ -141,7 +144,80 @@ public sealed partial class MainPage : Page
         e.Handled = true;
     }
 
-    private async void Transfer(BrowserPane source, bool move)
+    private void SearchClick(object sender, RoutedEventArgs args) => Search();
+
+    private void SearchShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        Search();
+    }
+
+    private async void Search()
+    {
+        var pane = Active;
+        if (dialogOpen || pane.Location is not string location) return;
+        dialogOpen = true;
+        try
+        {
+            var dialog = new SearchDialog(location) { XamlRoot = XamlRoot };
+            await dialog.ShowAsync();
+            if (dialog.Destination != null) pane.OpenLocation(dialog.Destination);
+        }
+        finally { dialogOpen = false; }
+    }
+
+    private void AdvancedClick(object sender, RoutedEventArgs args) => Transfer(Active, false, true);
+    private void CancelClick(object sender, RoutedEventArgs args) => copying?.Cancel();
+
+    private async Task AdvancedCopy(FileEntry[] selected, string destination)
+    {
+        var replace = new CheckBox { Content = "替换大小或修改时间不同的同名文件" };
+        var verify = new CheckBox { Content = "复制后校验 SHA-256" };
+        var options = new StackPanel { Spacing = 8 };
+        options.Children.Add(new TextBlock { Text = $"来源  {Path.GetDirectoryName(selected[0].Path)}（{selected.Length} 项）", TextWrapping = TextWrapping.Wrap });
+        options.Children.Add(new TextBlock { Text = $"目标  {destination}", TextWrapping = TextWrapping.Wrap });
+        options.Children.Add(new TextBlock { Text = "默认跳过同名文件，合并目录，跳过链接。", TextWrapping = TextWrapping.Wrap });
+        options.Children.Add(replace);
+        options.Children.Add(verify);
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot, Title = "高级复制", Content = options,
+            PrimaryButtonText = "开始复制", CloseButtonText = "取消"
+        };
+        dialogOpen = true;
+        try
+        {
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            {
+                Operation.Text = "已取消复制。";
+                return;
+            }
+        }
+        finally { dialogOpen = false; }
+
+        using var request = new CancellationTokenSource();
+        copying = request;
+        CancelCopy.Visibility = Visibility.Visible;
+        var progress = new Progress<string>(message =>
+        {
+            if (copying == request) Operation.Text = message;
+        });
+        var job = new DifferentialCopy(replace.IsChecked == true, verify.IsChecked == true, progress, request.Token);
+        try
+        {
+            await Task.Run(() => job.Run(selected, destination));
+            Operation.Text = $"复制结束 · {job.Summary}";
+        }
+        catch (OperationCanceledException) { Operation.Text = $"已取消 · {job.Summary}"; }
+        catch (Exception error) { Operation.Text = $"复制停止 · {job.Summary} · {error.Message}"; }
+        finally
+        {
+            copying = null;
+            CancelCopy.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private async void Transfer(BrowserPane source, bool move, bool advanced = false)
     {
         var other = source == LeftPane ? RightPane : LeftPane;
         var selected = source.Selection();
@@ -165,6 +241,11 @@ public sealed partial class MainPage : Page
         Operation.Text = $"正在{verb} {selected.Length} 项到 {destination}…";
         try
         {
+            if (advanced)
+            {
+                await AdvancedCopy(selected, destination);
+                return;
+            }
             var completed = await ShellTransfer.Run(selected.Select(x => x.Path).ToArray(), destination, move);
             Operation.Text = completed ? $"{verb}操作已结束。" : $"{verb}已取消或部分项目已跳过。";
         }

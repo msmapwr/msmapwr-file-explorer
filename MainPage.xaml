@@ -1,6 +1,7 @@
 <Page x:Class="MFE.MainPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:MFE" Loaded="Start">
     <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="SearchShortcut"/>
         <KeyboardAccelerator Key="L" Modifiers="Control" Invoked="EditActiveAddress"/>
         <KeyboardAccelerator Key="F5" Invoked="RefreshActive"/>
         <KeyboardAccelerator Key="F6" Invoked="SwitchPane"/>
@@ -19,6 +20,9 @@
             <Button x:Name="Move" Click="MoveClick" IsEnabled="False">
                 <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE8DE;" FontSize="16"/><TextBlock x:Name="MoveLabel" Text="移动到右栏"/></StackPanel>
             </Button>
+            <Button x:Name="Advanced" Content="高级复制" IsEnabled="False" Click="AdvancedClick"/>
+            <Button x:Name="CancelCopy" Content="取消复制" Visibility="Collapsed" Click="CancelClick"/>
+            <Button Click="SearchClick" Content="搜索" ToolTipService.ToolTip="搜索 (Ctrl+F)"/>
             <Button Click="ResetSplit" Style="{StaticResource SubtleButtonStyle}" Content="等宽分栏"/>
         </StackPanel>
         <Grid Grid.Row="1" ColumnDefinitions="Auto,*">

@@ -1,38 +1,88 @@
 # Msmapwr File Explorer
 
-Windows 11 x64 双栏本地文件管理器原型，使用 C#、WinUI 3 和系统 Fluent 控件。
+[![Windows release](https://github.com/msmapwr/msmapwr-file-explorer/actions/workflows/release.yml/badge.svg)](https://github.com/msmapwr/msmapwr-file-explorer/actions/workflows/release.yml)
 
-## 运行
+Windows 11 x64 双栏文件管理器。启动时左右两栏都打开「此电脑」，可以一边浏览源文件，一边选择目标目录。支持按文件名搜索、差分复制和可选的 SHA-256 校验。
 
-安装 .NET 11 SDK 和 WinApp CLI，开启 Windows 开发人员模式。在仓库根目录执行：
+## 下载与运行
+
+1. 在 [Releases](https://github.com/msmapwr/msmapwr-file-explorer/releases) 中下载以 `win-x64.zip` 结尾的版本包。主分支的测试包位于 [Actions](https://github.com/msmapwr/msmapwr-file-explorer/actions/workflows/release.yml) 成功运行记录的 Artifacts 区域。
+2. 将版本包完整解压到独立目录，运行 `MFE.exe`。便携包自带 .NET 和 Windows App SDK 运行时，请保留同目录的 DLL、资源及子目录。
+3. 如需核对下载完整性，在下载目录运行下列命令，将输出与同名 `.zip.sha256` 文件中的第一列比对。当前便携包未做代码签名。
 
 ```powershell
-winapp run . --arch x64 --devtools off
+Get-FileHash -Algorithm SHA256 .\Msmapwr-File-Explorer-v*-win-x64.zip
 ```
 
-性能验证使用 Release 配置：
+## 在两栏之间工作
+
+- 单击驱动器进入根目录。侧边栏和工具栏作用于带强调色边框的活动栏，底部显示当前栏位。点击面包屑返回任意一级，在磁盘根目录向上返回「此电脑」。
+- 拖动中间分隔条调整宽度，点击「等宽分栏」恢复。两栏分别保存路径、历史、选择及排序方式。
+- 两栏都进入实际目录后，在来源栏用 Ctrl 或 Shift 多选。工具栏会标出复制和移动的方向。按名称、大小或修改时间重新排序时会保留选择。
+- 双击或按 Enter 打开文件和目录。外部修改了文件后，按 F5 重新读取。
+
+## 复制与移动
+
+| 入口 | 适合场景 | 同名文件处理 |
+| --- | --- | --- |
+| 复制到对栏、移动到对栏 | 日常文件整理 | 使用 Windows Shell 的进度、冲突与取消对话框 |
+| 高级复制 | 补齐缺失文件 | 默认保留同名文件，合并已有目录 |
+| 高级复制 + 替换选项 | 更新一份已有副本 | 大小或修改时间任一不同即替换，包括目标时间较新的情况 |
+
+高级复制参考 [FastCopy 的差分与验证选项](https://fastcopy.jp/help/fastcopy_eng.htm)。确认来源、目标和模式后点击「开始复制」。状态栏显示完成数、跳过数与传输进度，点击「取消复制」可停止当前任务。
+
+勾选 **SHA-256 校验** 会逐个比较源文件和目标端临时副本的数据，成功后再将副本改为正式文件名。校验会增加读取量，仅覆盖本次实际复制的文件。大小和时间均相同的文件在差分模式下会跳过，即使内容不同。
+
+高级复制跳过源端的符号链接和联接等重解析点，遇到目标链接或读写错误会停止。取消或出错时，已完成的文件与已创建的目录会保留。高级复制不会清理目标目录中多出的文件。
+
+## 即时搜索
+
+按 **Ctrl+F** 或点击「搜索」。在普通目录中搜索该目录及其子目录，在「此电脑」中搜索就绪的本机磁盘。输入时会更新结果，双击文件可进入其所在目录，双击文件夹直接进入该文件夹。
+
+| 输入 | 匹配规则 |
+| --- | --- |
+| `项目 报告` | 名称同时包含两个词，忽略大小写 |
+| `photo-??.jpg` | 两个问号各匹配一个字符，星号可匹配任意长度 |
+| `*.pdf` | 名称以 .pdf 结尾 |
+| `ext:jpg;png 旅行` | 名称包含“旅行”的 JPG 或 PNG 文件 |
+| `folder: 项目` | 只匹配文件夹 |
+| `file: report*` | 只匹配名称以 report 开头的文件 |
+
+搜索借鉴 [Everything 的查询语法](https://www.voidtools.com/support/everything/searching/)。打开搜索窗口时在后台遍历并建立内存索引，可在扫描期间输入查询。每次最多索引 250,000 项，显示前 200 个匹配。目录很大时可先进入更小的范围。关闭后停止扫描，重新打开可重新索引。搜索仅匹配名称，跳过无法访问的位置和重解析点。
+
+## 快捷键
+
+| 快捷键 | 操作 |
+| --- | --- |
+| Ctrl+L、Esc | 编辑地址、撤销地址编辑 |
+| Alt+←、Alt+→、Alt+↑ | 后退、前进、上一级 |
+| F5、F6 | 刷新当前栏、切换到对栏地址框 |
+| Ctrl+F | 搜索当前栏 |
+| Ctrl+A、Enter | 全选、打开选中项 |
+
+## 本地开发
+
+使用 Windows 11 x64、.NET 11 SDK 和 WinApp CLI。开发包注册需要开启 Windows 开发人员模式。在仓库根目录运行以下命令。
 
 ```powershell
+dotnet build -p:Platform=x64
+winapp run . --arch x64 --devtools off
 winapp run . -c Release --arch x64 --devtools off
 ```
 
-## 此电脑与双栏导航
+使用 PowerShell 7 构建独立便携包。下例版本号仅用于演示，输出路径为 `artifacts/dist`。
 
-启动后两栏均显示“此电脑”，列出就绪的本机固定磁盘、可移动磁盘和 RAM 磁盘，以及各盘的容量与可用空间。单击磁盘进入根目录，从根目录向上可回到“此电脑”。按 F5 重新获取磁盘信息。
+```powershell
+./.github/publish.ps1 -Version 1.2.3
+```
 
-- 强调色边框和底部栏标明活动窗格。侧边栏的常用位置、磁盘和顶部“此电脑”按钮作用于活动窗格。
-- 点击面包屑中的目录即可跳转。点击铅笔或按 Ctrl+L 编辑完整路径。拖动中间分隔条调整两栏宽度，点击“等宽分栏”复位。
-- 文件列表按需加载系统类型图标，最多缓存 128 项。无法获取图标时显示默认符号。
+## 自动发布
 
-## 使用双栏
+推送到 `main` 时，GitHub Actions 构建 Windows x64 便携包并上传测试产物。推送形如 `v1.2.3` 的正式版本标签时，工作流额外核对 SHA-256，生成发布说明并创建 GitHub Release。手动运行时选择分支可只做构建验证。已有公开版本会跳过，遇到同名草稿会停止供维护者检查。
 
-- 两栏分别维护地址、选择、历史和排序。输入本地绝对路径，按 Enter 导航。双击或选中后按 Enter 打开目录或文件。F6 将焦点移到另一栏的地址框。
-- Ctrl+L 选中当前栏地址，Esc 撤销尚未确认的地址编辑。Alt+← 后退，Alt+→ 前进，Alt+↑ 返回上一级，F5 刷新当前栏。
-- 切换排序时沿用已加载的列表并保留多选。底部显示选中数量。文件在外部发生变化时按 F5 重新读取目录。
-- 使用后退、前进、上一级和刷新按钮浏览。列表显示文件名、文件夹类型或大小、修改时间。排序优先列出文件夹，可选名称升序、大小降序或修改时间降序。
-- 在来源栏用 Ctrl 或 Shift 多选，确认两栏的地址，点击顶部工具栏中标有目标栏的复制或移动按钮。两栏均须进入实际目录。Windows 负责传输进度、冲突处理与取消。传输中可以继续浏览。
-- 取消后，两栏会刷新。已经完成的项目可能留在目标端，移动时请同时检查两端。底部状态显示本批操作的结果。
+```powershell
+git tag -a v1.2.3 -m "Msmapwr File Explorer 1.2.3"
+git push origin v1.2.3
+```
 
-## 开发与验证
-
-[开发计划与验收记录](DEVELOPMENT_PLAN.md) 说明实施顺序、测试数据、性能基线和测量限制。项目规则见 [AGENTS.md](AGENTS.md)。
+[发布工作流](.github/workflows/release.yml) · [开发计划与验证记录](DEVELOPMENT_PLAN.md) · [项目指引](AGENTS.md)
