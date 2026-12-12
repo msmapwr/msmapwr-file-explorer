@@ -24,6 +24,7 @@ public sealed partial class BrowserPane : UserControl
     private Func<Task<DriveOverview[]>> getDrives = null!;
     private readonly List<string> trailPaths = [];
     public event Action? Changed;
+    internal ListView FileList => Entries;
     public int SelectionCount => Entries.SelectedItems.Count;
     public bool CanTransfer => AddressConfirmed && Entries.SelectedItems.Count > 0;
     private FileEntry[] committed = [];
@@ -352,7 +353,7 @@ public sealed partial class BrowserPane : UserControl
     {
         if (e.Key == VirtualKey.Enter && Entries.SelectedItem is FileEntry entry) { e.Handled = true; await Open(entry); }
     }
-    private async Task Open(FileEntry entry)
+    internal async Task Open(FileEntry entry)
     {
         if (read != null) return;
         if (entry.Folder) await Navigate(entry.Path);

@@ -42,6 +42,8 @@ public sealed partial class MainPage : Page
         RightPane.Changed += UpdateToolbar;
         LeftPane.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => Activate(false)), true);
         RightPane.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => Activate(true)), true);
+        BindFileInteractions(LeftPane);
+        BindFileInteractions(RightPane);
         LeftPane.Initialize("左栏", GetDrives);
         PreviewKeyDown += FileShortcut;
         Activate(false);
@@ -100,6 +102,7 @@ public sealed partial class MainPage : Page
     private void ApplyLayout()
     {
         var dual = IsSplit;
+        LeftPane.FileList.CanDragItems = RightPane.FileList.CanDragItems = dual;
         var showBoth = dual ? Visibility.Visible : Visibility.Collapsed;
         Divider.Visibility = SwitchHint.Visibility = Equalize.Visibility = showBoth;
         Copy.Visibility = Move.Visibility = Advanced.Visibility = showBoth;
@@ -270,9 +273,7 @@ public sealed partial class MainPage : Page
 
     private async Task TransferItems(FileEntry[] selected, string destination, bool move, bool advanced)
     {
-        if (selected.Any(item => StringComparer.OrdinalIgnoreCase.Equals(Path.GetDirectoryName(item.Path), destination) ||
-            (item.Folder && (StringComparer.OrdinalIgnoreCase.Equals(item.Path, destination) ||
-            destination.StartsWith(item.Path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))))
+        if (InvalidTarget(selected, destination))
         {
             Operation.Text = "请选择其他目标目录，文件夹不能传到自身或子目录。";
             return;
@@ -300,4 +301,9 @@ public sealed partial class MainPage : Page
             UpdateToolbar();
         }
     }
+
+    private static bool InvalidTarget(FileEntry[] selected, string destination) =>
+        selected.Any(item => StringComparer.OrdinalIgnoreCase.Equals(Path.GetDirectoryName(item.Path), destination) ||
+            (item.Folder && (StringComparer.OrdinalIgnoreCase.Equals(item.Path, destination) ||
+            destination.StartsWith(item.Path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))));
 }
