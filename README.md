@@ -2,19 +2,23 @@
 
 [![Windows release](https://github.com/msmapwr/msmapwr-file-explorer/actions/workflows/release.yml/badge.svg)](https://github.com/msmapwr/msmapwr-file-explorer/actions/workflows/release.yml)
 
-Windows 11 x64 双栏文件管理器。启动时左右两栏都打开「此电脑」，可以一边浏览源文件，一边选择目标目录。支持按文件名搜索、差分复制和可选的 SHA-256 校验。
+面向 Windows 11 x64 的 WinUI 3 文件管理器。启动时以单栏打开「此电脑」。按 Ctrl+Shift+S 可打开双栏，同时查看源目录和目标目录。支持按文件名搜索、差分复制和可选的 SHA-256 校验。
 
 ## 下载与运行
 
 1. 在 [Releases](https://github.com/msmapwr/msmapwr-file-explorer/releases) 中下载以 `win-x64.zip` 结尾的版本包。主分支的测试包位于 [Actions](https://github.com/msmapwr/msmapwr-file-explorer/actions/workflows/release.yml) 成功运行记录的 Artifacts 区域。
-2. 将版本包完整解压到独立目录，运行 `MFE.exe`。便携包自带 .NET 和 Windows App SDK 运行时，请保留同目录的 DLL、资源及子目录。
-3. 如需核对下载完整性，在下载目录运行下列命令，将输出与同名 `.zip.sha256` 文件中的第一列比对。当前便携包未做代码签名。
+2. 首次使用前确认已安装 [.NET 11 Runtime x64](https://dotnet.microsoft.com/en-us/download/dotnet/11.0) 和 [Windows App Runtime 2.7 x64](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads)。压缩包不含这两个运行库。完整解压到独立目录，保留所有 DLL 和资源，运行 `MFE.exe`。
+3. 如需核对下载完整性，在下载目录运行下列命令，将输出与同名 `.zip.sha256` 文件中的第一列比对。当前版本包未做代码签名。
 
 ```powershell
 Get-FileHash -Algorithm SHA256 .\Msmapwr-File-Explorer-v*-win-x64.zip
 ```
 
-## 在两栏之间工作
+## 单栏与双栏
+
+- 在实际目录中，点击「新建」可创建文件夹或空白文件。选中一项后按 F2 重命名。遇到同名项会保留原文件并在底部提示。
+- 选中文件或文件夹，复制或剪切后进入其他本地目录粘贴。地址框中编辑文本时，复制、剪切和粘贴作用于文本。
+- 点击「双栏」切换布局。收起时保留活动栏，再次展开可继续浏览另一栏的目录。
 
 - 单击驱动器进入根目录。侧边栏和工具栏作用于带强调色边框的活动栏，底部显示当前栏位。点击面包屑返回任意一级，在磁盘根目录向上返回「此电脑」。
 - 拖动中间分隔条调整宽度，点击「等宽分栏」恢复。两栏分别保存路径、历史、选择及排序方式。
@@ -56,7 +60,10 @@ Get-FileHash -Algorithm SHA256 .\Msmapwr-File-Explorer-v*-win-x64.zip
 | --- | --- |
 | Ctrl+L、Esc | 编辑地址、撤销地址编辑 |
 | Alt+←、Alt+→、Alt+↑ | 后退、前进、上一级 |
-| F5、F6 | 刷新当前栏、切换到对栏地址框 |
+| Ctrl+Shift+S | 切换单栏和双栏 |
+| Ctrl+Shift+N、F2 | 新建文件夹、重命名单个选中项 |
+| Ctrl+C、Ctrl+X、Ctrl+V | 复制、剪切、粘贴 |
+| F5、F6 | 刷新当前栏、双栏时切换到对栏地址框 |
 | Ctrl+F | 搜索当前栏 |
 | Ctrl+A、Enter | 全选、打开选中项 |
 
@@ -70,7 +77,7 @@ winapp run . --arch x64 --devtools off
 winapp run . -c Release --arch x64 --devtools off
 ```
 
-使用 PowerShell 7 构建独立便携包。下例版本号仅用于演示，输出路径为 `artifacts/dist`。
+使用 PowerShell 7 构建框架依赖包。下例版本号仅用于演示，输出路径为 `artifacts/dist`。
 
 ```powershell
 ./.github/publish.ps1 -Version 1.2.3
@@ -78,7 +85,7 @@ winapp run . -c Release --arch x64 --devtools off
 
 ## 自动发布
 
-推送到 `main` 时，GitHub Actions 构建 Windows x64 便携包并上传测试产物。推送形如 `v1.2.3` 的正式版本标签时，工作流额外核对 SHA-256，生成发布说明并创建 GitHub Release。手动运行时选择分支可只做构建验证。已有公开版本会跳过，遇到同名草稿会停止供维护者检查。
+推送到 `main` 时，GitHub Actions 构建 Windows x64 框架依赖包并上传测试产物。推送形如 `v1.2.3` 的正式版本标签时，工作流额外核对 SHA-256，生成发布说明并创建 GitHub Release。手动运行时选择分支可只做构建验证。已有公开版本会跳过，遇到同名草稿会停止供维护者检查。
 
 ```powershell
 git tag -a v1.2.3 -m "Msmapwr File Explorer 1.2.3"

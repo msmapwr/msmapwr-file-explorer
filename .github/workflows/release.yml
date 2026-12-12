@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-dotnet@v6.1.0
         with:
           global-json-file: global.json
-      - name: Publish portable x64 build
+      - name: Publish framework-dependent x64 build
         shell: pwsh
         run: |
           $version = '0.0.0'
@@ -66,4 +66,4 @@ jobs:
             echo "Release already published"
             exit 0
           fi
-          gh release create "$tag" --verify-tag --generate-notes --title "Msmapwr File Explorer $tag" *.zip *.sha256
+          gh release create "$tag" --verify-tag --generate-notes --notes "Requires .NET 11 Runtime (x64) and Windows App Runtime 2.7 (x64). See README for setup." --title "Msmapwr File Explorer $tag" *.zip *.sha256

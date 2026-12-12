@@ -10,6 +10,8 @@ public sealed partial class MainPage : Page
 {
     private BrowserPane Active => rightFocused ? RightPane : LeftPane;
     private bool rightFocused;
+    private bool rightInitialized;
+    private bool IsSplit => Split.IsChecked == true;
     private Task<DriveOverview[]>? driveRead;
     private bool hideSidebar;
     private bool busy;
@@ -41,7 +43,7 @@ public sealed partial class MainPage : Page
         LeftPane.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => Activate(false)), true);
         RightPane.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => Activate(true)), true);
         LeftPane.Initialize("左栏", GetDrives);
-        RightPane.Initialize("右栏", GetDrives);
+        PreviewKeyDown += FileShortcut;
         Activate(false);
         Layout.SizeChanged += (_, _) => UpdateSidebar();
         UpdateSidebar();
@@ -85,6 +87,35 @@ public sealed partial class MainPage : Page
         Sidebar.Visibility = hideSidebar ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    private void ToggleSplitKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (dialogOpen) return;
+        args.Handled = true;
+        Split.IsChecked = !IsSplit;
+        ApplyLayout();
+    }
+
+    private void ToggleSplit(object sender, RoutedEventArgs args) => ApplyLayout();
+
+    private void ApplyLayout()
+    {
+        var dual = IsSplit;
+        var showBoth = dual ? Visibility.Visible : Visibility.Collapsed;
+        Divider.Visibility = SwitchHint.Visibility = Equalize.Visibility = showBoth;
+        Copy.Visibility = Move.Visibility = Advanced.Visibility = showBoth;
+        LeftPane.Visibility = dual || !rightFocused ? Visibility.Visible : Visibility.Collapsed;
+        RightPane.Visibility = dual || rightFocused ? Visibility.Visible : Visibility.Collapsed;
+        Grid.SetColumnSpan(LeftPane, dual ? 1 : 3);
+        Grid.SetColumn(RightPane, dual ? 2 : 0);
+        Grid.SetColumnSpan(RightPane, dual ? 1 : 3);
+        if (dual && !rightInitialized)
+        {
+            rightInitialized = true;
+            RightPane.Initialize("右栏", GetDrives);
+        }
+        Activate(rightFocused);
+    }
+
     private void ResizePanes(object sender, DragDeltaEventArgs args)
     {
         double width = Panes.ActualWidth - Divider.ActualWidth;
@@ -105,21 +136,26 @@ public sealed partial class MainPage : Page
 
     private void Activate(bool right)
     {
+        if (!IsSplit && right != rightFocused) return;
         rightFocused = right;
-        LeftPane.SetActive(!right);
-        RightPane.SetActive(right);
-        ActiveLabel.Text = right ? "右栏" : "左栏";
-        CopyLabel.Text = right ? "复制到左栏" : "复制到右栏";
-        MoveLabel.Text = right ? "移动到左栏" : "移动到右栏";
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Copy, CopyLabel.Text);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Move, MoveLabel.Text);
+        LeftPane.SetActive(IsSplit && !right);
+        RightPane.SetActive(IsSplit && right);
+        ActiveLabel.Text = IsSplit ? (right ? "右栏" : "左栏") : "单栏";
+        Copy.Label = right ? "复制到左栏" : "复制到右栏";
+        Move.Label = right ? "移动到左栏" : "移动到右栏";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Copy, Copy.Label);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Move, Move.Label);
         UpdateToolbar();
     }
 
     private void UpdateToolbar()
     {
         var other = rightFocused ? LeftPane : RightPane;
-        Advanced.IsEnabled = Copy.IsEnabled = Move.IsEnabled = !busy && Active.CanTransfer && other.AddressConfirmed;
+        bool ready = !busy && !dialogOpen && Active.AddressConfirmed;
+        Create.IsEnabled = Paste.IsEnabled = ready;
+        Cut.IsEnabled = ClipboardCopy.IsEnabled = ready && Active.CanTransfer;
+        Rename.IsEnabled = Cut.IsEnabled && Active.SelectionCount == 1;
+        Advanced.IsEnabled = Copy.IsEnabled = Move.IsEnabled = IsSplit && Cut.IsEnabled && other.AddressConfirmed;
     }
 
     private void ComputerClick(object sender, RoutedEventArgs args) => Active.OpenLocation(BrowserPane.Computer);
@@ -140,6 +176,7 @@ public sealed partial class MainPage : Page
 
     private void SwitchPane(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
     {
+        if (!IsSplit || dialogOpen) return;
         (rightFocused ? LeftPane : RightPane).FocusAddress();
         e.Handled = true;
     }
@@ -219,6 +256,7 @@ public sealed partial class MainPage : Page
 
     private async void Transfer(BrowserPane source, bool move, bool advanced = false)
     {
+        if (!IsSplit || dialogOpen) return;
         var other = source == LeftPane ? RightPane : LeftPane;
         var selected = source.Selection();
         if (busy || !source.AddressConfirmed || selected.Length == 0) return;
@@ -227,6 +265,11 @@ public sealed partial class MainPage : Page
             Operation.Text = "请在对栏确认地址并等待目录加载完成。";
             return;
         }
+        await TransferItems(selected, destination, move, advanced);
+    }
+
+    private async Task TransferItems(FileEntry[] selected, string destination, bool move, bool advanced)
+    {
         if (selected.Any(item => StringComparer.OrdinalIgnoreCase.Equals(Path.GetDirectoryName(item.Path), destination) ||
             (item.Folder && (StringComparer.OrdinalIgnoreCase.Equals(item.Path, destination) ||
             destination.StartsWith(item.Path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))))
@@ -252,7 +295,7 @@ public sealed partial class MainPage : Page
         catch (Exception error) { Operation.Text = $"{verb}未完成。{error.Message}"; }
         finally
         {
-            await Task.WhenAll(LeftPane.Refresh(), RightPane.Refresh());
+            await RefreshViews();
             busy = false;
             UpdateToolbar();
         }

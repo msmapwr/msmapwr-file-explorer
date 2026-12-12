@@ -24,6 +24,7 @@ public sealed partial class BrowserPane : UserControl
     private Func<Task<DriveOverview[]>> getDrives = null!;
     private readonly List<string> trailPaths = [];
     public event Action? Changed;
+    public int SelectionCount => Entries.SelectedItems.Count;
     public bool CanTransfer => AddressConfirmed && Entries.SelectedItems.Count > 0;
     private FileEntry[] committed = [];
     private bool refreshPending;
