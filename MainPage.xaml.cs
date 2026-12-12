@@ -2,12 +2,16 @@ using System.IO;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Controls.Primitives;
 
 namespace MFE;
 
 public sealed partial class MainPage : Page
 {
+    private BrowserPane Active => rightFocused ? RightPane : LeftPane;
     private bool rightFocused;
+    private Task<DriveOverview[]>? driveRead;
+    private bool hideSidebar;
     private bool busy;
 
     public MainPage() => InitializeComponent();
@@ -22,14 +26,115 @@ public sealed partial class MainPage : Page
     {
         Loaded -= Start;
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        LeftPane.Initialize("左栏", home);
-        RightPane.Initialize("右栏", Path.GetPathRoot(home)!);
-        LeftPane.Transfer += Transfer;
-        RightPane.Transfer += Transfer;
+        AddPlace(Places, "用户目录", "\uE77B", home);
+        AddPlace(Places, "桌面", "\uE7F4", Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+        AddPlace(Places, "下载", "\uE896", Windows.Storage.UserDataPaths.GetDefault().Downloads);
+        AddPlace(Places, "文档", "\uE8A5", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+        AddPlace(Places, "图片", "\uEB9F", Environment.GetFolderPath(Environment.SpecialFolder.MyPictures));
+        AddPlace(Places, "音乐", "\uE8D6", Environment.GetFolderPath(Environment.SpecialFolder.MyMusic));
+        AddPlace(Places, "视频", "\uE714", Environment.GetFolderPath(Environment.SpecialFolder.MyVideos));
+        LeftPane.Changed += UpdateToolbar;
+        RightPane.Changed += UpdateToolbar;
+        LeftPane.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => Activate(false)), true);
+        RightPane.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => Activate(true)), true);
+        LeftPane.Initialize("左栏", GetDrives);
+        RightPane.Initialize("右栏", GetDrives);
+        Activate(false);
+        Layout.SizeChanged += (_, _) => UpdateSidebar();
+        UpdateSidebar();
     }
 
-    private void LeftFocus(object sender, RoutedEventArgs e) => rightFocused = false;
-    private void RightFocus(object sender, RoutedEventArgs e) => rightFocused = true;
+    private void AddPlace(StackPanel list, string label, string glyph, string path)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        row.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16 });
+        row.Children.Add(new TextBlock { Text = label, MaxWidth = 128, TextTrimming = TextTrimming.CharacterEllipsis });
+        var button = new Button
+        {
+            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+            Content = row,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
+        ToolTipService.SetToolTip(button, path);
+        button.Click += (_, _) => Active.OpenLocation(path);
+        list.Children.Add(button);
+    }
+
+    private async Task<DriveOverview[]> GetDrives()
+    {
+        if (driveRead is { IsCompleted: false }) return await driveRead;
+        driveRead = Task.Run(DriveOverview.Read);
+        var drives = await driveRead;
+        Disks.Children.Clear();
+        foreach (var drive in drives) AddPlace(Disks, drive.Label, "\uEDA2", drive.Root);
+        return drives;
+    }
+
+    private void UpdateSidebar() =>
+        Sidebar.Visibility = !hideSidebar && Layout.ActualWidth >= 940 ? Visibility.Visible : Visibility.Collapsed;
+
+    private void ToggleSidebar(object sender, RoutedEventArgs args)
+    {
+        hideSidebar = Sidebar.Visibility == Visibility.Visible;
+        Sidebar.Visibility = hideSidebar ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void ResizePanes(object sender, DragDeltaEventArgs args)
+    {
+        double width = Panes.ActualWidth - Divider.ActualWidth;
+        if (width < 640) return;
+        SetSplit(Math.Clamp((LeftPane.ActualWidth + args.HorizontalChange) / width, 320 / width, 1 - 320 / width));
+    }
+
+    private void ResetSplit(object sender, RoutedEventArgs args) => SetSplit(0.5);
+
+    private void SetSplit(double fraction)
+    {
+        LeftWidth.Width = new GridLength(fraction, GridUnitType.Star);
+        RightWidth.Width = new GridLength(1 - fraction, GridUnitType.Star);
+    }
+
+    private void LeftFocus(object sender, RoutedEventArgs e) => Activate(false);
+    private void RightFocus(object sender, RoutedEventArgs e) => Activate(true);
+
+    private void Activate(bool right)
+    {
+        rightFocused = right;
+        LeftPane.SetActive(!right);
+        RightPane.SetActive(right);
+        ActiveLabel.Text = right ? "右栏" : "左栏";
+        CopyLabel.Text = right ? "复制到左栏" : "复制到右栏";
+        MoveLabel.Text = right ? "移动到左栏" : "移动到右栏";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Copy, CopyLabel.Text);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Move, MoveLabel.Text);
+        UpdateToolbar();
+    }
+
+    private void UpdateToolbar()
+    {
+        var other = rightFocused ? LeftPane : RightPane;
+        Copy.IsEnabled = Move.IsEnabled = !busy && Active.CanTransfer && other.AddressConfirmed;
+    }
+
+    private void ComputerClick(object sender, RoutedEventArgs args) => Active.OpenLocation(BrowserPane.Computer);
+    private void CopyClick(object sender, RoutedEventArgs args) => Transfer(Active, false);
+    private void MoveClick(object sender, RoutedEventArgs args) => Transfer(Active, true);
+
+    private void EditActiveAddress(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
+    {
+        e.Handled = true;
+        Active.FocusAddress();
+    }
+
+    private async void RefreshActive(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
+    {
+        e.Handled = true;
+        await Active.Refresh();
+    }
+
     private void SwitchPane(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
     {
         (rightFocused ? LeftPane : RightPane).FocusAddress();
@@ -55,8 +160,7 @@ public sealed partial class MainPage : Page
         }
 
         busy = true;
-        LeftPane.SetBusy(true);
-        RightPane.SetBusy(true);
+        UpdateToolbar();
         var verb = move ? "移动" : "复制";
         Operation.Text = $"正在{verb} {selected.Length} 项到 {destination}…";
         try
@@ -69,8 +173,7 @@ public sealed partial class MainPage : Page
         {
             await Task.WhenAll(LeftPane.Refresh(), RightPane.Refresh());
             busy = false;
-            LeftPane.SetBusy(false);
-            RightPane.SetBusy(false);
+            UpdateToolbar();
         }
     }
 }

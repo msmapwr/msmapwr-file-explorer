@@ -20,13 +20,17 @@ public sealed partial class BrowserPane : UserControl
     private readonly List<string> history = [];
     private int position = -1;
     private CancellationTokenSource? read;
-    private bool transferBusy;
+    public const string Computer = "此电脑";
+    private Func<Task<DriveOverview[]>> getDrives = null!;
+    private readonly List<string> trailPaths = [];
+    public event Action? Changed;
+    public bool CanTransfer => AddressConfirmed && Entries.SelectedItems.Count > 0;
     private FileEntry[] committed = [];
     private bool refreshPending;
-    public bool AddressConfirmed => read is null && Location is not null &&
+    public bool AddressConfirmed => read is null && Location is not null and not Computer &&
         StringComparer.OrdinalIgnoreCase.Equals(Address.Text, Location);
     public string? Location => position < 0 ? null : history[position];
-    public event Action<BrowserPane, bool>? Transfer;
+
 
     public BrowserPane()
     {
@@ -35,22 +39,81 @@ public sealed partial class BrowserPane : UserControl
         Entries.AddHandler(DoubleTappedEvent, new DoubleTappedEventHandler(OpenDouble), true);
     }
 
-    public void Initialize(string side, string path)
+    public void Initialize(string side, Func<Task<DriveOverview[]>> drives)
     {
+        getDrives = drives;
         Address.TextChanged += (_, _) => UpdateButtons();
-        Heading.Text = side;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Address, side + "地址");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Entries, side + "文件");
-        _ = Navigate(path);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Volumes, side + "驱动器");
+        OpenLocation(Computer);
     }
 
-    public void FocusAddress() { Address.Focus(FocusState.Keyboard); Address.SelectAll(); }
+    public void SetActive(bool active)
+    {
+        Surface.BorderBrush = (Brush)Application.Current.Resources[
+            active ? "AccentFillColorDefaultBrush" : "CardStrokeColorDefaultBrush"];
+    }
+
+    public void OpenLocation(string path) => _ = Navigate(path);
+
+    private void OpenDrive(object sender, ItemClickEventArgs args) =>
+        OpenLocation(((DriveOverview)args.ClickedItem).Root);
+
+    private void UpdateTrail(string path)
+    {
+        trailPaths.Clear();
+        trailPaths.Add(Computer);
+        List<string> labels = [Computer];
+        if (path != Computer)
+        {
+            var current = path[..3];
+            trailPaths.Add(current);
+            labels.Add(path[..2]);
+            foreach (var part in path[3..].Split('\\', StringSplitOptions.RemoveEmptyEntries))
+            {
+                current = Path.Combine(current, part);
+                labels.Add(part);
+                trailPaths.Add(current);
+            }
+        }
+        Crumbs.ItemsSource = labels.ToArray();
+    }
+
+    private void CrumbClick(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)
+    {
+        if (args.Index >= 0 && args.Index < trailPaths.Count) OpenLocation(trailPaths[args.Index]);
+    }
+
+    public void FocusAddress()
+    {
+        Address.Visibility = Visibility.Visible;
+        Trail.Visibility = Visibility.Collapsed;
+        Address.Focus(FocusState.Keyboard);
+        Address.SelectAll();
+    }
+
+    private void EditAddress(object sender, RoutedEventArgs args) => FocusAddress();
+
+    private void AddressBlur(object sender, RoutedEventArgs args)
+    {
+        if (Address.Text == Location && read == null) ShowTrail();
+    }
+
+    private void ShowTrail()
+    {
+        Trail.Visibility = Visibility.Visible;
+        Address.Visibility = Visibility.Collapsed;
+    }
+
     public FileEntry[] Selection() => Entries.SelectedItems.Cast<FileEntry>().ToArray();
-    public void SetBusy(bool busy) { transferBusy = busy; UpdateButtons(); }
+
     private void UpdateButtons()
     {
-        Copy.IsEnabled = Move.IsEnabled = !transferBusy && AddressConfirmed && Entries.SelectedItems.Count > 0;
         Sort.IsEnabled = read is null;
+        Sort.Visibility = Location is null or Computer ? Visibility.Collapsed : Visibility.Visible;
+        Up.IsEnabled = Location is not null and not Computer;
+        Changed?.Invoke();
     }
 
     private void ShowCount()
@@ -73,8 +136,6 @@ public sealed partial class BrowserPane : UserControl
         UpdateButtons();
         ShowCount();
     }
-    private void CopyClick(object sender, RoutedEventArgs args) => Transfer?.Invoke(this, false);
-    private void MoveClick(object sender, RoutedEventArgs args) => Transfer?.Invoke(this, true);
 
     private static FileEntry[] SortEntries(IEnumerable<FileEntry> rows, int sort)
     {
@@ -106,7 +167,7 @@ public sealed partial class BrowserPane : UserControl
     {
         var focused = FocusManager.GetFocusedElement(XamlRoot);
         if (ReferenceEquals(focused, Sort) || focused is ListViewItem item && Entries.IndexFromContainer(item) >= 0)
-            Address.Focus(FocusState.Programmatic);
+            RefreshButton.Focus(FocusState.Programmatic);
         read?.Cancel();
         using var request = new CancellationTokenSource();
         read = request;
@@ -122,34 +183,44 @@ public sealed partial class BrowserPane : UserControl
         try
         {
             path = path.Trim().Trim('"');
-            if (!Path.IsPathFullyQualified(path)) throw new IOException("请输入完整的本地目录路径。");
-            path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-            if (path.Length < 3 || !char.IsAsciiLetter(path[0]) || path[1..3] != @":\")
-                throw new IOException("请输入本机磁盘路径。");
-            var folder = new DirectoryInfo(path);
-            var items = await Task.Run(() =>
+            DriveOverview[]? drives = null;
+            FileEntry[] items;
+            if (path == Computer)
             {
-                if (sortOnly) return SortEntries(snapshot, sort);
-                if (new DriveInfo(path[..3]).DriveType == DriveType.Network)
+                drives = await getDrives();
+                items = [];
+            }
+            else
+            {
+                if (!Path.IsPathFullyQualified(path)) throw new IOException("请输入完整的本地目录路径。");
+                path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+                if (path.Length < 3 || !char.IsAsciiLetter(path[0]) || path[1..3] != @":\")
                     throw new IOException("请输入本机磁盘路径。");
-                List<FileEntry> rows = [];
-                foreach (var file in folder.EnumerateFileSystemInfos())
+                var folder = new DirectoryInfo(path);
+                items = await Task.Run(() =>
                 {
-                    token.ThrowIfCancellationRequested();
-                    bool directory = file is DirectoryInfo;
-                    rows.Add(new(file.FullName, file.Name, directory, file is FileInfo f ? f.Length : 0, file.LastWriteTimeUtc));
-                    if (rows.Count == 64)
+                    if (sortOnly) return SortEntries(snapshot, sort);
+                    if (new DriveInfo(path[..3]).DriveType == DriveType.Network)
+                        throw new IOException("请输入本机磁盘路径。");
+                    List<FileEntry> rows = [];
+                    foreach (var file in folder.EnumerateFileSystemInfos())
                     {
-                        var preview = rows.ToArray();
-                        DispatcherQueue.TryEnqueue(() =>
+                        token.ThrowIfCancellationRequested();
+                        bool directory = file is DirectoryInfo;
+                        rows.Add(new(file.FullName, file.Name, directory, file is FileInfo f ? f.Length : 0, file.LastWriteTimeUtc));
+                        if (rows.Count == 64)
                         {
-                            if (read == request) Entries.ItemsSource = preview;
-                        });
+                            var preview = rows.ToArray();
+                            DispatcherQueue.TryEnqueue(() =>
+                            {
+                                if (read == request) Entries.ItemsSource = preview;
+                            });
+                        }
                     }
-                }
-                token.ThrowIfCancellationRequested();
-                return SortEntries(rows, sort);
-            }, token);
+                    token.ThrowIfCancellationRequested();
+                    return SortEntries(rows, sort);
+                }, token);
+            }
             if (read != request) return;
             if (target.HasValue) position = target.Value;
             else if (!StringComparer.OrdinalIgnoreCase.Equals(Location, path))
@@ -158,11 +229,26 @@ public sealed partial class BrowserPane : UserControl
                 history.Add(path);
                 position++;
             }
+            if (focused is ListViewItem driveItem && Volumes.IndexFromContainer(driveItem) >= 0 &&
+                ReferenceEquals(focused, FocusManager.GetFocusedElement(XamlRoot)))
+                RefreshButton.Focus(FocusState.Programmatic);
+            Volumes.ItemsSource = drives;
+            Volumes.Visibility = drives == null ? Visibility.Collapsed : Visibility.Visible;
+            Entries.Visibility = drives == null ? Visibility.Visible : Visibility.Collapsed;
+            Heading.Text = drives == null ? "文件名" : "设备和驱动器";
+            UpdateTrail(path);
             committed = items;
             Entries.ItemsSource = items;
             if (selected != null) RestoreSelection(selected);
-            if (!preserveDraft && Address.Text == initialAddress) Address.Text = path;
-            ShowCount();
+            if (!preserveDraft && Address.Text == initialAddress)
+            {
+                Address.Text = path;
+                if (Address.FocusState != FocusState.Unfocused)
+                    (drives == null ? Entries : Volumes).Focus(FocusState.Programmatic);
+                ShowTrail();
+            }
+            if (drives == null) ShowCount();
+            else Status.Text = drives.Length == 0 ? "没有可用的本地驱动器" : $"{drives.Length} 个驱动器";
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -195,7 +281,8 @@ public sealed partial class BrowserPane : UserControl
         {
             e.Handled = true;
             Address.Text = current;
-            Address.SelectAll();
+            (current == Computer ? Volumes : Entries).Focus(FocusState.Programmatic);
+            ShowTrail();
         }
         if (e.Key == VirtualKey.Enter)
         {
@@ -237,8 +324,8 @@ public sealed partial class BrowserPane : UserControl
             case VirtualKey.Right when position + 1 < history.Count:
                 _ = Navigate(history[position + 1], position + 1);
                 break;
-            case VirtualKey.Up when Location is string path && Directory.GetParent(path) is { } parent:
-                _ = Navigate(parent.FullName);
+            case VirtualKey.Up when Location is string path && path != Computer:
+                OpenLocation(Directory.GetParent(path)?.FullName ?? Computer);
                 break;
             case VirtualKey.F5: _ = Refresh(); break;
         }
