@@ -1,0 +1,24 @@
+<ContentDialog x:Class="MFE.MediaPreview"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="文件预览" CloseButtonText="关闭" Opened="StartPreview" Closed="StopPreview"
+    PreviewKeyDown="PreviewKey">
+    <Grid RowDefinitions="*,Auto" RowSpacing="12" Width="460" MaxHeight="420">
+        <Grid Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="6" Height="320">
+            <Image x:Name="Picture" Stretch="Uniform" AutomationProperties.Name="图片预览"/>
+            <MediaPlayerElement x:Name="Video" Visibility="Collapsed" AreTransportControlsEnabled="True"
+                                AutomationProperties.Name="视频预览"/>
+            <TextBlock x:Name="Message" VerticalAlignment="Center" HorizontalAlignment="Center"
+                       TextWrapping="Wrap" Margin="16" AutomationProperties.LiveSetting="Polite"/>
+        </Grid>
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+            <Button x:Name="Previous" Click="PreviousClick" AutomationProperties.Name="上一个媒体" ToolTipService.ToolTip="上一个 (←)">
+                <SymbolIcon Symbol="Back"/>
+            </Button>
+            <TextBlock x:Name="FileName" Grid.Column="1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+            <Button x:Name="Next" Grid.Column="2" Click="NextClick" AutomationProperties.Name="下一个媒体" ToolTipService.ToolTip="下一个 (→)">
+                <SymbolIcon Symbol="Forward"/>
+            </Button>
+        </Grid>
+    </Grid>
+</ContentDialog>

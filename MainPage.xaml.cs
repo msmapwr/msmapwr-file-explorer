@@ -171,13 +171,13 @@ public sealed partial class MainPage : Page
     private void EditActiveAddress(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
     {
         e.Handled = true;
-        Active.FocusAddress();
+        if (!dialogOpen) Active.FocusAddress();
     }
 
     private async void RefreshActive(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
     {
         e.Handled = true;
-        await Active.Refresh();
+        if (!dialogOpen) await Active.Refresh();
     }
 
     private void SwitchPane(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
@@ -188,6 +188,13 @@ public sealed partial class MainPage : Page
     }
 
     private void SearchClick(object sender, RoutedEventArgs args) => Search();
+
+    private void FilterShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (dialogOpen) return;
+        args.Handled = true;
+        Active.FocusFilter();
+    }
 
     private void SearchShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
@@ -204,7 +211,7 @@ public sealed partial class MainPage : Page
         {
             var dialog = new SearchDialog(location) { XamlRoot = XamlRoot };
             await dialog.ShowAsync();
-            if (dialog.Destination != null) pane.OpenLocation(dialog.Destination);
+            if (dialog.Destination != null) await pane.Locate(dialog.Destination, dialog.SelectedPath);
         }
         finally { dialogOpen = false; }
     }

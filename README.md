@@ -50,10 +50,14 @@ Get-FileHash -Algorithm SHA256 .\Msmapwr-File-Explorer-v*-win-x64.zip
 
 ## 即时搜索
 
-按 **Ctrl+F** 或点击「搜索」。在普通目录中搜索该目录及其子目录，在「此电脑」中搜索就绪的本机磁盘。输入时会更新结果，双击文件可进入其所在目录，双击文件夹直接进入该文件夹。
+按 **Ctrl+F** 或点击「搜索」。在普通目录中搜索该目录及其子目录，在「此电脑」中搜索就绪的本机磁盘。输入时会更新结果，双击文件可进入其所在目录并选中它，双击文件夹直接进入该文件夹。
+
+只想查看当前文件夹里的匹配项时，按 **Ctrl+Shift+F** 或点击排序旁的筛选按钮。筛选在已加载的列表上运行，左右栏条件互不影响。排序和刷新保留条件，换目录或按 Esc 会清除条件。搜索和筛选支持以下写法。
 
 | 输入 | 匹配规则 |
 | --- | --- |
+| `"blue sky" -draft ext:png` | 名称包含连续短语 blue sky，排除 draft，仅显示 PNG |
+| `file: -ext:zip;rar` | 排除 ZIP 和 RAR 文件及所有文件夹 |
 | `项目 报告` | 名称同时包含两个词，忽略大小写 |
 | `photo-??.jpg` | 两个问号各匹配一个字符，星号可匹配任意长度 |
 | `*.pdf` | 名称以 .pdf 结尾 |
@@ -62,6 +66,10 @@ Get-FileHash -Algorithm SHA256 .\Msmapwr-File-Explorer-v*-win-x64.zip
 | `file: report*` | 只匹配名称以 report 开头的文件 |
 
 搜索借鉴 [Everything 的查询语法](https://www.voidtools.com/support/everything/searching/)。打开搜索窗口时在后台遍历并建立内存索引，可在扫描期间输入查询。每次最多索引 250,000 项，显示前 200 个匹配。目录很大时可先进入更小的范围。关闭后停止扫描，重新打开可重新索引。搜索仅匹配名称，跳过无法访问的位置和重解析点。
+
+## 图片与视频预览
+
+在文件列表单选一张图片或一个视频，按空格或右击选择「预览」。用 ← 和 → 在当前列表中切换媒体，按空格或 Esc 关闭并选中最后预览的文件。筛选后只遍历匹配的媒体。支持 JPG、PNG、GIF、BMP、WebP、HEIC、MP4、MOV、MKV、AVI 和 WebM 等扩展名，实际解码能力取决于 Windows 组件。
 
 ## 快捷键
 
@@ -75,7 +83,9 @@ Get-FileHash -Algorithm SHA256 .\Msmapwr-File-Explorer-v*-win-x64.zip
 | Ctrl+Shift+N、F2 | 新建文件夹、重命名单个选中项 |
 | Ctrl+C、Ctrl+X、Ctrl+V | 复制、剪切、粘贴 |
 | F5、F6 | 刷新当前栏、双栏时切换到对栏地址框 |
-| Ctrl+F | 搜索当前栏 |
+| Ctrl+F | 搜索目录树 |
+| Ctrl+Shift+F | 筛选当前目录 |
+| 空格、←、→、Esc | 打开或关闭媒体预览、切换媒体、关闭预览 |
 | Ctrl+A、Enter | 全选、打开选中项 |
 
 ## 本地开发

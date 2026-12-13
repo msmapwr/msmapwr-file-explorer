@@ -35,7 +35,7 @@ public sealed partial class BrowserPane
         string extension = System.IO.Path.GetExtension(entry.Name);
         if (extension.Length == 0 && !entry.Folder) return;
         extension = extension.ToLowerInvariant();
-        if (!entry.Folder && extension is ".jpg" or ".jpeg" or ".png" or ".gif" or ".bmp" or ".webp" or ".heic" or ".mp4" or ".mov" or ".mkv" or ".avi" or ".webm")
+        if (entry.IsMedia)
         {
             using var request = new CancellationTokenSource();
             image.Tag = request;

@@ -16,7 +16,7 @@ public sealed partial class BrowserPane
         Loaded += (_, _) => Watch(Location);
         changes.Tick += async (_, _) =>
         {
-            if (read != null || scrolling != null || Visibility != Visibility.Visible ||
+            if (read != null || filtering != null || scrolling != null || Visibility != Visibility.Visible ||
                 DeferUpdates?.Invoke() == true || Address.Visibility == Visibility.Visible) return;
             if (Interlocked.Exchange(ref dirty, 0) != 0 && Location is string path)
                 await Navigate(path, position, automatic: true);

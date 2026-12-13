@@ -1,5 +1,4 @@
 using System.IO;
-using System.IO.Enumeration;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -23,6 +22,7 @@ public sealed partial class SearchDialog : ContentDialog
     private volatile bool done;
     private bool finalUpdate;
     private string note = "";
+    public string? SelectedPath { get; private set; }
     public string? Destination { get; private set; }
 
     public SearchDialog(string location)
@@ -94,7 +94,7 @@ public sealed partial class SearchDialog : ContentDialog
         using var request = new CancellationTokenSource();
         filtering = request;
         var token = request.Token;
-        var terms = Query.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var query = new NameQuery(Query.Text);
         var selected = Results.SelectedItem;
         if (force)
         {
@@ -107,21 +107,13 @@ public sealed partial class SearchDialog : ContentDialog
             var matches = await Task.Run(() =>
             {
                 List<SearchHit> hits = [];
-                if (terms.Length == 0) return hits;
-                var filters = terms.Select(Filter).ToArray();
+                if (query.Empty) return hits;
                 for (int i = 0; i < count; i++)
                 {
                     token.ThrowIfCancellationRequested();
                     SearchHit item;
                     lock (index) item = index[i];
-                    bool matchesAll = true;
-                    foreach (var filter in filters)
-                    {
-                        if (filter(item)) continue;
-                        matchesAll = false;
-                        break;
-                    }
-                    if (!matchesAll) continue;
+                    if (!query.Matches(item.Name, item.Folder)) continue;
                     hits.Add(item);
                     if (hits.Count == 201) break;
                 }
@@ -129,7 +121,7 @@ public sealed partial class SearchDialog : ContentDialog
             }, token);
             if (token.IsCancellationRequested) return;
             var status = finished ? $"已索引 {count:N0} 项  {note}" : $"正在索引 {count:N0} 项";
-            Count.Text = terms.Length == 0 ? status :
+            Count.Text = query.Empty ? status :
                 $"{status} · {(matches.Count > 200 ? "显示前 200 项" : $"{matches.Count} 个匹配")}";
             if (matches.Count > 200) matches.RemoveAt(200);
             if (Results.ItemsSource is List<SearchHit> previous && previous.SequenceEqual(matches)) return;
@@ -138,21 +130,6 @@ public sealed partial class SearchDialog : ContentDialog
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         finally { if (filtering == request) filtering = null; }
-    }
-
-    private static Func<SearchHit, bool> Filter(string term)
-    {
-        if (term.Equals("folder:", StringComparison.OrdinalIgnoreCase)) return hit => hit.Folder;
-        if (term.Equals("file:", StringComparison.OrdinalIgnoreCase)) return hit => !hit.Folder;
-        if (term.StartsWith("ext:", StringComparison.OrdinalIgnoreCase))
-        {
-            var extensions = term[4..].Split(';', StringSplitOptions.RemoveEmptyEntries)
-                .Select(value => "." + value.TrimStart('.')).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            return hit => !hit.Folder && extensions.Contains(Path.GetExtension(hit.Name));
-        }
-        if (term.Contains('*') || term.Contains('?'))
-            return hit => FileSystemName.MatchesSimpleExpression(term, hit.Name);
-        return hit => hit.Name.Contains(term, StringComparison.OrdinalIgnoreCase);
     }
 
     private void StopSearch(ContentDialog sender, ContentDialogClosedEventArgs args)
@@ -174,6 +151,7 @@ public sealed partial class SearchDialog : ContentDialog
     private void NavigateToResult()
     {
         if (Results.SelectedItem is not SearchHit hit) return;
+        SelectedPath = hit.Folder ? null : hit.Path;
         Destination = hit.Folder ? hit.Path : Path.GetDirectoryName(hit.Path);
         Hide();
     }

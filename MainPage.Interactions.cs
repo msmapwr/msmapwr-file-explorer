@@ -17,6 +17,7 @@ public sealed partial class MainPage
     private void BindFileInteractions(BrowserPane pane)
     {
         var list = pane.FileList;
+        pane.PreviewRequested += PreviewMedia;
         list.ContextRequested += (_, args) => ShowFileMenu(pane, args);
         list.AllowDrop = true;
         list.DragItemsStarting += (_, args) =>
@@ -66,6 +67,29 @@ public sealed partial class MainPage
         args.DragUIOverride.Caption = $"{(move ? "移动" : "复制")} {source.Items.Length} 项到 {pane.Location}";
     }
 
+    private async void PreviewMedia(BrowserPane pane)
+    {
+        if (dialogOpen || busy || !pane.AddressConfirmed || pane.SelectionCount != 1) return;
+        var rows = pane.VisibleItems;
+        var list = pane.FileList;
+        dialogOpen = true;
+        UpdateToolbar();
+        try
+        {
+            var dialog = new MediaPreview(rows, list.SelectedIndex) { XamlRoot = XamlRoot };
+            await dialog.ShowAsync();
+            if (pane.VisibleItems != rows) return;
+            list.SelectedIndex = dialog.SelectedIndex;
+            list.ScrollIntoView(rows[dialog.SelectedIndex]);
+            list.UpdateLayout();
+            if (list.ContainerFromIndex(dialog.SelectedIndex) is ListViewItem row)
+                row.Focus(FocusState.Keyboard);
+            else list.Focus(FocusState.Keyboard);
+        }
+        catch (Exception error) { Operation.Text = $"预览失败。{error.Message}"; }
+        finally { dialogOpen = false; UpdateToolbar(); }
+    }
+
     private void ShowFileMenu(BrowserPane pane, ContextRequestedEventArgs args)
     {
         if (busy || dialogOpen || !pane.AddressConfirmed) return;
@@ -106,6 +130,7 @@ public sealed partial class MainPage
         if (items.Length != 0)
         {
             if (items.Length == 1) Add("打开", () => _ = pane.Open(items[0]), "Enter");
+            if (items.Length == 1 && items[0].IsMedia) Add("预览", () => PreviewMedia(pane), "Space");
             Add("剪切", () => PutFilesOnClipboard(true), "Ctrl+X");
             Add("复制", () => PutFilesOnClipboard(false), "Ctrl+C");
             if (items.Length == 1) Add("重命名", () => RequestName(NameOperation.Rename), "F2");

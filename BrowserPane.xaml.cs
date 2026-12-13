@@ -9,6 +9,13 @@ namespace MFE;
 
 public sealed record FileEntry(string Path, string Name, bool Folder, long Size, DateTime Modified)
 {
+    private static readonly HashSet<string> Videos = new(StringComparer.OrdinalIgnoreCase)
+        { ".mp4", ".mov", ".mkv", ".avi", ".webm" };
+    private static readonly HashSet<string> Pictures = new(StringComparer.OrdinalIgnoreCase)
+        { ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".heic" };
+    private ReadOnlySpan<char> Extension => System.IO.Path.GetExtension(Name.AsSpan());
+    public bool IsVideo => !Folder && Videos.GetAlternateLookup<ReadOnlySpan<char>>().Contains(Extension);
+    public bool IsMedia => IsVideo || !Folder && Pictures.GetAlternateLookup<ReadOnlySpan<char>>().Contains(Extension);
     public string ModifiedText => Modified.ToLocalTime().ToString("g");
     public string Glyph => Folder ? "\uE8B7" : "\uE7C3";
     public string Detail => Folder ? "文件夹" : Size < 1024 ? $"{Size} B" : $"{Size / 1024d:N0} KB";
@@ -24,12 +31,14 @@ public sealed partial class BrowserPane : UserControl
     private Func<Task<DriveOverview[]>> getDrives = null!;
     private readonly List<string> trailPaths = [];
     public event Action? Changed;
+    internal FileEntry[] VisibleItems => committed;
+    internal event Action<BrowserPane>? PreviewRequested;
     internal ListView FileList => Entries;
     public int SelectionCount => Entries.SelectedItems.Count;
     public bool CanTransfer => AddressConfirmed && Entries.SelectedItems.Count > 0;
     private FileEntry[] committed = [];
     private bool refreshPending;
-    public bool AddressConfirmed => read is null && Location is not null and not Computer &&
+    public bool AddressConfirmed => read is null && filtering == null && Location is not null and not Computer &&
         StringComparer.OrdinalIgnoreCase.Equals(Address.Text, Location);
     public string? Location => position < 0 ? null : history[position];
 
@@ -114,7 +123,10 @@ public sealed partial class BrowserPane : UserControl
 
     private void UpdateButtons()
     {
-        Sort.IsEnabled = read is null;
+        FilterBox.IsReadOnly = read != null;
+        FilterButton.Visibility = Location is null or Computer ? Visibility.Collapsed : Visibility.Visible;
+        FilterButton.IsEnabled = read == null;
+        Sort.IsEnabled = read is null && filtering == null;
         Sort.Visibility = Location is null or Computer ? Visibility.Collapsed : Visibility.Visible;
         Up.IsEnabled = Location is not null and not Computer;
         Changed?.Invoke();
@@ -123,7 +135,9 @@ public sealed partial class BrowserPane : UserControl
     private void ShowCount()
     {
         int count = Entries.SelectedItems.Count;
-        Status.Text = committed.Length == 0 ? "空文件夹" : $"{committed.Length:N0} 项";
+        Status.Text = !ReferenceEquals(committed, directoryItems)
+            ? $"匹配 {committed.Length:N0} / {directoryItems.Length:N0} 项"
+            : committed.Length == 0 ? "空文件夹" : $"{committed.Length:N0} 项";
         if (count > 0) Status.Text += $"，已选 {count:N0} 项";
     }
 
@@ -168,7 +182,7 @@ public sealed partial class BrowserPane : UserControl
         if (Entries.SelectedItem != null) Entries.ScrollIntoView(Entries.SelectedItem);
     }
 
-    private async Task Navigate(string path, int? target = null, bool sortOnly = false, bool automatic = false)
+    private async Task Navigate(string path, int? target = null, bool sortOnly = false, bool automatic = false, string? locate = null)
     {
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
         long firstBatch = 0;
@@ -176,6 +190,8 @@ public sealed partial class BrowserPane : UserControl
         if (ReferenceEquals(focused, Sort) || focused is ListViewItem item && Entries.IndexFromContainer(item) >= 0)
             RefreshButton.Focus(FocusState.Programmatic);
         EndMarquee();
+        filtering?.Cancel();
+        filtering = null;
         read?.Cancel();
         using var request = new CancellationTokenSource();
         read = request;
@@ -185,6 +201,8 @@ public sealed partial class BrowserPane : UserControl
         var sort = Sort.SelectedIndex;
 
         var snapshot = committed;
+        var all = directoryItems;
+        string query = target == position && locate == null ? FilterBox.Text : "";
         int anchorIndex = -1;
         int first = automatic && Entries.ItemsPanelRoot is ItemsStackPanel panel ? panel.FirstVisibleIndex : -1;
         var anchor = (uint)first < (uint)snapshot.Length ? snapshot[first] : null;
@@ -197,6 +215,7 @@ public sealed partial class BrowserPane : UserControl
             path = path.Trim().Trim('"');
             DriveOverview[]? drives = null;
             FileEntry[] items;
+            FileEntry[] unfiltered = [];
             if (path == Computer)
             {
                 drives = await getDrives();
@@ -211,7 +230,11 @@ public sealed partial class BrowserPane : UserControl
                 var folder = new DirectoryInfo(path);
                 items = await Task.Run(() =>
                 {
-                    if (sortOnly) return SortEntries(snapshot, sort);
+                    if (sortOnly)
+                    {
+                        unfiltered = SortEntries(all, sort);
+                        return Match(unfiltered, query, token);
+                    }
                     if (new DriveInfo(path[..3]).DriveType == DriveType.Network)
                         throw new IOException("请输入本机磁盘路径。");
                     List<FileEntry> rows = [];
@@ -221,7 +244,7 @@ public sealed partial class BrowserPane : UserControl
                         bool directory = file is DirectoryInfo;
                         rows.Add(new(file.FullName, file.Name, directory, file is FileInfo f ? f.Length : 0, file.LastWriteTimeUtc));
                         // Avoid extra list resets when enumeration finishes within a few frames.
-                        if (!automatic && (rows.Count == 64 ||
+                        if (!automatic && query.Length == 0 && (rows.Count == 64 ||
                             (rows.Count is 1024 or 8192 && elapsed.ElapsedMilliseconds >= 80)))
                         {
                             var preview = rows.ToArray();
@@ -238,13 +261,15 @@ public sealed partial class BrowserPane : UserControl
                         }
                     }
                     token.ThrowIfCancellationRequested();
-                    var sorted = SortEntries(rows, sort);
+                    unfiltered = SortEntries(rows, sort);
+                    var sorted = Match(unfiltered, query, token);
                     if (anchor != null)
                         anchorIndex = Array.FindIndex(sorted, x => x.Path == anchor.Path);
                     return sorted;
                 }, token);
             }
             if (read != request) return;
+            if (target != position || locate != null) CloseFilter();
             if (target.HasValue) position = target.Value;
             else if (!StringComparer.OrdinalIgnoreCase.Equals(Location, path))
             {
@@ -260,9 +285,15 @@ public sealed partial class BrowserPane : UserControl
             ListArea.Visibility = drives == null ? Visibility.Visible : Visibility.Collapsed;
             Heading.Text = drives == null ? "文件名" : "设备和驱动器";
             UpdateTrail(path);
+            directoryItems = unfiltered;
             committed = items;
             Entries.ItemsSource = items;
-            if (selected != null) RestoreSelection(selected);
+            if (locate != null)
+            {
+                Entries.SelectedIndex = Array.FindIndex(items, item => item.Path.Equals(locate, StringComparison.OrdinalIgnoreCase));
+                if (Entries.SelectedItem != null) Entries.ScrollIntoView(Entries.SelectedItem);
+            }
+            else if (selected != null) RestoreSelection(selected);
             if (anchorIndex >= 0) Entries.ScrollIntoView(items[anchorIndex], ScrollIntoViewAlignment.Leading);
             if (!preserveDraft && Address.Text == initialAddress)
             {
@@ -274,7 +305,7 @@ public sealed partial class BrowserPane : UserControl
             if (drives == null)
             {
                 ShowCount();
-                if (items.Length >= 10000 && !sortOnly && !automatic)
+                if (query.Length == 0 && items.Length >= 10000 && !sortOnly && !automatic)
                     Status.Text += $" · 首批 {firstBatch} ms · 加载 {elapsed.ElapsedMilliseconds} ms";
             }
             else Status.Text = drives.Length == 0 ? "没有可用的本地驱动器" : $"{drives.Length} 个驱动器";
@@ -384,11 +415,26 @@ public sealed partial class BrowserPane : UserControl
     }
     private async void ListKey(object sender, KeyRoutedEventArgs e)
     {
+        if (e.Key == VirtualKey.Space && AddressConfirmed && SelectionCount == 1 &&
+            Entries.SelectedItem is FileEntry { IsMedia: true } &&
+            !Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control)
+                .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down))
+        {
+            e.Handled = true;
+            PreviewRequested?.Invoke(this);
+            return;
+        }
+        if (e.Key == VirtualKey.Escape && FilterBox.Visibility == Visibility.Visible)
+        {
+            e.Handled = true;
+            CloseFilter();
+            return;
+        }
         if (e.Key == VirtualKey.Enter && Entries.SelectedItem is FileEntry entry) { e.Handled = true; await Open(entry); }
     }
     internal async Task Open(FileEntry entry)
     {
-        if (read != null) return;
+        if (read != null || filtering != null) return;
         if (entry.Folder) await Navigate(entry.Path);
         else
         {

@@ -4,7 +4,7 @@
     Title="搜索文件和文件夹" CloseButtonText="关闭" Closed="StopSearch">
     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="8" Width="480" MaxHeight="500">
         <TextBlock x:Name="Scope" TextTrimming="CharacterEllipsis"/>
-        <TextBox x:Name="Query" Grid.Row="1" PlaceholderText="输入名称、*.pdf、ext:jpg;png 或 folder: 项目"
+        <TextBox x:Name="Query" Grid.Row="1" PlaceholderText="名称、*.pdf、ext:jpg;png、&quot;完整短语&quot; 或 -排除词"
                  AutomationProperties.Name="搜索条件" TextChanged="QueryChanged"/>
         <TextBlock x:Name="Count" Grid.Row="2" Style="{StaticResource CaptionTextBlockStyle}"/>
         <ListView x:Name="Results" Grid.Row="3" Height="290" SelectionChanged="ResultChanged"

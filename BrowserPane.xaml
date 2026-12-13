@@ -16,9 +16,15 @@
     </Grid>
     <Button x:Name="RefreshButton" Style="{StaticResource SubtleButtonStyle}" Grid.Column="4" Click="RefreshClick" AutomationProperties.Name="刷新" ToolTipService.ToolTip="刷新 (F5)"><SymbolIcon Symbol="Refresh"/></Button>
    </Grid>
-   <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Padding="10,0">
+   <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Padding="4,0">
     <TextBlock x:Name="Heading" Text="设备和驱动器" VerticalAlignment="Center" FontWeight="SemiBold"/>
-    <ComboBox x:Name="Sort" Grid.Column="1" SelectedIndex="0" SelectionChanged="SortChanged" AutomationProperties.Name="排序方式">
+    <TextBox x:Name="FilterBox" Visibility="Collapsed" PlaceholderText="筛选当前目录" MaxLength="512"
+             TextChanged="FilterChanged" KeyDown="FilterKey" AutomationProperties.Name="快速筛选"/>
+    <Button x:Name="FilterButton" Grid.Column="1" Visibility="Collapsed" Style="{StaticResource SubtleButtonStyle}"
+            AutomationProperties.Name="筛选当前目录" ToolTipService.ToolTip="筛选当前目录 (Ctrl+Shift+F)" Click="ToggleFilter">
+     <FontIcon x:Name="FilterGlyph" Glyph="&#xE71C;" FontSize="15"/>
+    </Button>
+    <ComboBox x:Name="Sort" Grid.Column="2" SelectedIndex="0" SelectionChanged="SortChanged" AutomationProperties.Name="排序方式">
      <x:String>按名称</x:String><x:String>按大小</x:String><x:String>按修改时间</x:String>
     </ComboBox>
    </Grid>
