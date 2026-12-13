@@ -135,6 +135,23 @@ Esc 关闭，未保存的编辑需确认放弃。其他二进制文件尝试显�
 | 空格、←、→、Esc | 预览文件、切换媒体或翻页、关闭窗口 |
 | Ctrl+A、Enter | 全选、打开选中项 |
 
+## 源码结构
+
+版本变化见 [更新日志](CHANGELOG.md)。MFE 保留根目录的 `MFE.csproj` 和 `App.xaml` 作为工程和应用入口，独立 MG 的入口位于 [GitApp/](GitApp/)。
+
+| 目录 | 职责 |
+| --- | --- |
+| [Explorer/Shell/](Explorer/Shell/) | 主窗口、主页面、命令路由和文件交互 |
+| [Explorer/Browser/](Explorer/Browser/) | 浏览栏、驱动器、图标、筛选、框选和目录监听 |
+| [Explorer/Dialogs/](Explorer/Dialogs/) | 搜索对话框和命令面板 |
+| [Explorer/Settings/](Explorer/Settings/) | 偏好设置、快捷键和设置对话框 |
+| [Explorer/FileOperations/](Explorer/FileOperations/) | 差分复制、系统传输和回收站操作 |
+| [Shared/Git/](Shared/Git/) | 内置与独立 MG 共用的工作区、命令和仓库操作 |
+| [Shared/Preview/](Shared/Preview/) | 图片、音视频、文本编辑与文档预览 |
+| [Shared/Models/](Shared/Models/) | 两个程序共用的文件条目模型 |
+
+同一控件的 XAML、代码隐藏文件和分部类放在一起。两个工程都会编译 `Shared/` 下的 C# 和 XAML，因此共享代码应避免引用 `Explorer/` 下的类型。
+
 ## 本地开发
 
 使用 Windows 11 x64、.NET 11 SDK 和 WinApp CLI。开发包注册需要开启 Windows 开发人员模式。在仓库根目录运行以下命令。

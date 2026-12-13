@@ -19,10 +19,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Git*.cs" Link="%(Filename)%(Extension)" />
-    <Compile Include="../Preview*.cs;../MediaPreview.xaml.cs;../FileEntry.cs" Link="%(Filename)%(Extension)" />
-    <Page Include="../MediaPreview.xaml" Link="MediaPreview.xaml" />
-    <Page Include="../GitWorkspace.xaml" Link="GitWorkspace.xaml" />
+    <Compile Include="../Shared/**/*.cs" Link="Shared/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Page Include="../Shared/**/*.xaml" Link="Shared/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
