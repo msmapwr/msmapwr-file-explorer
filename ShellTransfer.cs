@@ -21,7 +21,12 @@ internal static class ShellTransfer
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int SHFileOperationW(ref FileOperation operation);
 
-    public static Task<bool> Run(string[] paths, string destination, bool move)
+    public static Task<bool> Run(string[] paths, string destination, bool move) =>
+        RunOperation(paths, destination, move ? 1u : 2u);
+
+    internal static Task<bool> Recycle(string[] paths) => RunOperation(paths, "", 3);
+
+    private static Task<bool> RunOperation(string[] paths, string destination, uint operationType)
     {
         var result = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var worker = new Thread(() =>
@@ -30,7 +35,9 @@ internal static class ShellTransfer
             {
                 var operation = new FileOperation
                 {
-                    Function = move ? 1u : 2u, // FO_MOVE / FO_COPY
+                    Function = operationType,
+                    // FOF_ALLOWUNDO | FOF_WANTNUKEWARNING | FOF_NO_CONNECTED_ELEMENTS
+                    Flags = operationType == 3 ? (ushort)0x6040 : (ushort)0,
                     Sources = string.Join('\0', paths) + '\0',
                     Destination = destination + '\0'
                 };

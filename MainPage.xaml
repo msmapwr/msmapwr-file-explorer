@@ -26,6 +26,8 @@
             <AppBarButton x:Name="ClipboardCopy" Icon="Copy" Label="复制" Click="ClipboardCopyClick"/>
             <AppBarButton x:Name="Paste" Icon="Paste" Label="粘贴" Click="PasteClick"/>
             <AppBarButton x:Name="Rename" Icon="Rename" Label="重命名" Click="RenameClick"/>
+            <AppBarButton x:Name="Recycle" Icon="Delete" Label="回收" Click="RecycleClick" ToolTipService.ToolTip="移至回收站 (Delete)"/>
+            <AppBarButton x:Name="UndoRecycle" Icon="Undo" Label="撤销删除" Click="UndoClick" ToolTipService.ToolTip="还原最近一次回收 (Ctrl+Z)"/>
             <AppBarButton x:Name="CancelCopy" Icon="Cancel" Label="取消复制" Visibility="Collapsed" Click="CancelClick"/>
             <AppBarButton x:Name="Copy" Icon="Copy" Label="复制到右栏" Click="CopyClick" Visibility="Collapsed"/>
             <AppBarButton x:Name="Move" Icon="MoveToFolder" Label="移动到右栏" Click="MoveClick" Visibility="Collapsed"/>

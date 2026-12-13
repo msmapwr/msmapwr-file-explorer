@@ -109,6 +109,7 @@ public sealed partial class MainPage
             Add("剪切", () => PutFilesOnClipboard(true), "Ctrl+X");
             Add("复制", () => PutFilesOnClipboard(false), "Ctrl+C");
             if (items.Length == 1) Add("重命名", () => RequestName(NameOperation.Rename), "F2");
+            Add("移至回收站", RecycleSelection, "Delete");
             if (IsSplit && Copy.IsEnabled)
             {
                 menu.Items.Add(new MenuFlyoutSeparator());

@@ -42,6 +42,7 @@ public sealed partial class MainPage : Page
         RightPane.Changed += UpdateToolbar;
         LeftPane.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => Activate(false)), true);
         RightPane.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => Activate(true)), true);
+        LeftPane.DeferUpdates = RightPane.DeferUpdates = () => busy || dialogOpen || drag != null;
         BindFileInteractions(LeftPane);
         BindFileInteractions(RightPane);
         LeftPane.Initialize("左栏", GetDrives);
@@ -157,6 +158,8 @@ public sealed partial class MainPage : Page
         bool ready = !busy && !dialogOpen && Active.AddressConfirmed;
         Create.IsEnabled = Paste.IsEnabled = ready;
         Cut.IsEnabled = ClipboardCopy.IsEnabled = ready && Active.CanTransfer;
+        Recycle.IsEnabled = Cut.IsEnabled;
+        UndoRecycle.IsEnabled = !busy && !dialogOpen && undoBatch.Count > 0;
         Rename.IsEnabled = Cut.IsEnabled && Active.SelectionCount == 1;
         Advanced.IsEnabled = Copy.IsEnabled = Move.IsEnabled = IsSplit && Cut.IsEnabled && other.AddressConfirmed;
     }

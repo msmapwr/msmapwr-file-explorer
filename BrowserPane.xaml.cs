@@ -37,6 +37,8 @@ public sealed partial class BrowserPane : UserControl
     public BrowserPane()
     {
         InitializeComponent();
+        SetupMarquee();
+        SetupWatch();
         PreviewKeyDown += PaneKeyDown;
         Entries.AddHandler(DoubleTappedEvent, new DoubleTappedEventHandler(OpenDouble), true);
     }
@@ -127,6 +129,7 @@ public sealed partial class BrowserPane : UserControl
 
     public Task Refresh()
     {
+        Interlocked.Exchange(ref dirty, 0);
         if (read is null)
             return Location is string path ? Navigate(path, position) : Task.CompletedTask;
         refreshPending = true;
@@ -165,20 +168,27 @@ public sealed partial class BrowserPane : UserControl
         if (Entries.SelectedItem != null) Entries.ScrollIntoView(Entries.SelectedItem);
     }
 
-    private async Task Navigate(string path, int? target = null, bool sortOnly = false)
+    private async Task Navigate(string path, int? target = null, bool sortOnly = false, bool automatic = false)
     {
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+        long firstBatch = 0;
         var focused = FocusManager.GetFocusedElement(XamlRoot);
         if (ReferenceEquals(focused, Sort) || focused is ListViewItem item && Entries.IndexFromContainer(item) >= 0)
             RefreshButton.Focus(FocusState.Programmatic);
+        EndMarquee();
         read?.Cancel();
         using var request = new CancellationTokenSource();
         read = request;
+        Entries.IsHitTestVisible = false;
         UpdateButtons();
         var token = request.Token;
         var sort = Sort.SelectedIndex;
 
         var snapshot = committed;
-        var selected = sortOnly ? Selection().Select(item => item.Path).ToHashSet(StringComparer.Ordinal) : null;
+        int anchorIndex = -1;
+        int first = automatic && Entries.ItemsPanelRoot is ItemsStackPanel panel ? panel.FirstVisibleIndex : -1;
+        var anchor = (uint)first < (uint)snapshot.Length ? snapshot[first] : null;
+        var selected = sortOnly || automatic ? Selection().Select(item => item.Path).ToHashSet(StringComparer.Ordinal) : null;
         var initialAddress = Address.Text;
         bool preserveDraft = target == position && initialAddress != Location;
         Status.Text = sortOnly ? "正在排序…" : "正在读取…";
@@ -210,17 +220,28 @@ public sealed partial class BrowserPane : UserControl
                         token.ThrowIfCancellationRequested();
                         bool directory = file is DirectoryInfo;
                         rows.Add(new(file.FullName, file.Name, directory, file is FileInfo f ? f.Length : 0, file.LastWriteTimeUtc));
-                        if (rows.Count == 64)
+                        // Avoid extra list resets when enumeration finishes within a few frames.
+                        if (!automatic && (rows.Count == 64 ||
+                            (rows.Count is 1024 or 8192 && elapsed.ElapsedMilliseconds >= 80)))
                         {
                             var preview = rows.ToArray();
                             DispatcherQueue.TryEnqueue(() =>
                             {
-                                if (read == request) Entries.ItemsSource = preview;
+                                if (read != request) return;
+                                if (firstBatch == 0) firstBatch = elapsed.ElapsedMilliseconds;
+                                Volumes.Visibility = Visibility.Collapsed;
+                                ListArea.Visibility = Visibility.Visible;
+                                Heading.Text = "文件名";
+                                Status.Text = $"已读取 {preview.Length:N0} 项，正在加载…";
+                                Entries.ItemsSource = preview;
                             });
                         }
                     }
                     token.ThrowIfCancellationRequested();
-                    return SortEntries(rows, sort);
+                    var sorted = SortEntries(rows, sort);
+                    if (anchor != null)
+                        anchorIndex = Array.FindIndex(sorted, x => x.Path == anchor.Path);
+                    return sorted;
                 }, token);
             }
             if (read != request) return;
@@ -236,12 +257,13 @@ public sealed partial class BrowserPane : UserControl
                 RefreshButton.Focus(FocusState.Programmatic);
             Volumes.ItemsSource = drives;
             Volumes.Visibility = drives == null ? Visibility.Collapsed : Visibility.Visible;
-            Entries.Visibility = drives == null ? Visibility.Visible : Visibility.Collapsed;
+            ListArea.Visibility = drives == null ? Visibility.Visible : Visibility.Collapsed;
             Heading.Text = drives == null ? "文件名" : "设备和驱动器";
             UpdateTrail(path);
             committed = items;
             Entries.ItemsSource = items;
             if (selected != null) RestoreSelection(selected);
+            if (anchorIndex >= 0) Entries.ScrollIntoView(items[anchorIndex], ScrollIntoViewAlignment.Leading);
             if (!preserveDraft && Address.Text == initialAddress)
             {
                 Address.Text = path;
@@ -249,13 +271,23 @@ public sealed partial class BrowserPane : UserControl
                     (drives == null ? Entries : Volumes).Focus(FocusState.Programmatic);
                 ShowTrail();
             }
-            if (drives == null) ShowCount();
+            if (drives == null)
+            {
+                ShowCount();
+                if (items.Length >= 10000 && !sortOnly && !automatic)
+                    Status.Text += $" · 首批 {firstBatch} ms · 加载 {elapsed.ElapsedMilliseconds} ms";
+            }
             else Status.Text = drives.Length == 0 ? "没有可用的本地驱动器" : $"{drives.Length} 个驱动器";
+            Watch(path);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             if (read != request) return;
+            bool computer = Location == Computer;
+            Volumes.Visibility = computer ? Visibility.Visible : Visibility.Collapsed;
+            ListArea.Visibility = computer ? Visibility.Collapsed : Visibility.Visible;
+            Heading.Text = computer ? "设备和驱动器" : "文件名";
             Entries.ItemsSource = committed;
             if (!preserveDraft && Address.Text == initialAddress) Address.Text = Location ?? path;
             Status.Text = error.Message;
@@ -265,6 +297,7 @@ public sealed partial class BrowserPane : UserControl
             if (read == request)
             {
                 read = null;
+                Entries.IsHitTestVisible = true;
                 Back.IsEnabled = position > 0;
                 Forward.IsEnabled = position + 1 < history.Count;
                 UpdateButtons();

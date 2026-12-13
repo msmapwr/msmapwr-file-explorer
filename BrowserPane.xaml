@@ -39,13 +39,15 @@
      </DataTemplate>
     </ListView.ItemTemplate>
    </ListView>
-   <ListView x:Name="Entries" Visibility="Collapsed" Grid.Row="2" SelectionMode="Extended" PreviewKeyDown="ListKey" SelectionChanged="SelectionChanged" HorizontalContentAlignment="Stretch">
+   <Grid Grid.Row="2" ColumnDefinitions="14,*" x:Name="ListArea" Visibility="Collapsed">
+   <Border Background="Transparent" ToolTipService.ToolTip="拖动框选，按 Ctrl 追加"/>
+   <ListView Grid.Column="1" Background="Transparent" x:Name="Entries" SelectionMode="Extended" PreviewKeyDown="ListKey" SelectionChanged="SelectionChanged" HorizontalContentAlignment="Stretch">
     <ListView.ItemContainerStyle><Style TargetType="ListViewItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style></ListView.ItemContainerStyle>
     <ListView.ItemTemplate><DataTemplate x:DataType="local:FileEntry">
      <Grid ColumnDefinitions="20,*,Auto,Auto" ColumnSpacing="10" Padding="2,4" AutomationProperties.Name="{x:Bind Name}">
       <Grid Width="20" Height="20">
        <FontIcon Glyph="{x:Bind Glyph}" FontSize="15"/>
-       <Image DataContextChanged="IconChanged" Loaded="IconLoaded"/>
+       <Image DataContextChanged="IconChanged" Loaded="IconLoaded" Unloaded="IconUnloaded"/>
       </Grid>
       <TextBlock Grid.Column="1" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
       <TextBlock Grid.Column="2" Text="{x:Bind Detail}" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}"/>
@@ -53,6 +55,10 @@
      </Grid>
     </DataTemplate></ListView.ItemTemplate>
    </ListView>
+   <Border x:Name="Marquee" Grid.ColumnSpan="2" Visibility="Collapsed" IsHitTestVisible="False"
+       HorizontalAlignment="Left" VerticalAlignment="Top" BorderThickness="1" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+       Background="{ThemeResource AccentFillColorDefaultBrush}" Opacity="0.32"/>
+   </Grid>
    <TextBlock x:Name="Status" Grid.Row="3" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" AutomationProperties.LiveSetting="Polite"/>
   </Grid>
  </Border>

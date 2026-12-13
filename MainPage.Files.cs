@@ -14,14 +14,14 @@ public sealed partial class MainPage
 
     private void FileShortcut(object sender, KeyRoutedEventArgs args)
     {
-        if (busy || dialogOpen || !Active.AddressConfirmed ||
+        if (busy || dialogOpen || (!Active.AddressConfirmed && args.Key != VirtualKey.Z) ||
             FocusManager.GetFocusedElement(XamlRoot) is TextBox) return;
 
         static bool Down(VirtualKey key) =>
             Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key)
                 .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
 
-        if (args.Key is not (VirtualKey.C or VirtualKey.X or VirtualKey.V or VirtualKey.N or VirtualKey.F2)
+        if (args.Key is not (VirtualKey.C or VirtualKey.X or VirtualKey.V or VirtualKey.N or VirtualKey.F2 or VirtualKey.Delete or VirtualKey.Z)
             || Down(VirtualKey.Menu)) return;
         bool control = Down(VirtualKey.Control);
         bool shift = Down(VirtualKey.Shift);
@@ -35,6 +35,12 @@ public sealed partial class MainPage
                 break;
             case VirtualKey.N when control && shift:
                 RequestName(NameOperation.NewFolder);
+                break;
+            case VirtualKey.Delete when !control && !shift && Active.CanTransfer:
+                RecycleSelection();
+                break;
+            case VirtualKey.Z when control && !shift && undoBatch.Count > 0:
+                RestoreSelection();
                 break;
             case VirtualKey.F2 when !control && !shift && Active.SelectionCount == 1:
                 RequestName(NameOperation.Rename);
