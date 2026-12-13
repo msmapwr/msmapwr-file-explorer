@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"
+     role="img" aria-labelledby="title desc">
+  <title id="title">Msmapwr File Explorer</title>
+  <desc id="desc">金色标签下，蓝色文件夹上有一条折成字母 M 的白色飘带。</desc>
+  <defs>
+    <linearGradient id="tab" x2=".35" y2="1">
+      <stop stop-color="#FFE888"/>
+      <stop offset=".23" stop-color="#FFB428"/>
+      <stop offset=".52" stop-color="#F0780B"/>
+    </linearGradient>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#FFF"/>
+      <stop offset=".45" stop-color="#E2F4FF"/>
+      <stop offset="1" stop-color="#8CB9EA"/>
+    </linearGradient>
+    <linearGradient id="pocket" x1=".08" y1="0" x2=".88" y2="1">
+      <stop stop-color="#32DEFF"/>
+      <stop offset=".48" stop-color="#1187F9"/>
+      <stop offset="1" stop-color="#3430C8"/>
+    </linearGradient>
+    <radialGradient id="light" cx="0" cy="1" r=".82">
+      <stop stop-color="#14BDF4"/>
+      <stop offset="1" stop-color="#00AFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fold" x2="0" y2="1">
+      <stop stop-color="#80C5FF"/>
+      <stop offset="1" stop-color="#ECFFFF"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x2=".9" y2=".45">
+      <stop stop-color="#FFF"/>
+      <stop offset=".72" stop-color="#F1FCFF"/>
+      <stop offset="1" stop-color="#B1E6FF"/>
+    </linearGradient>
+    <path id="face" d="M10 111Q9 93 27 93H116C135 93 137 77 157 77H229Q247 77 246 96L237 201Q235 227 209 227H47Q21 227 19 201Z"/>
+  </defs>
+  <g id="folder">
+    <path fill="url(#tab)" d="M19 53Q19 28 44 28H91C109 28 114 49 133 49H212Q237 49 237 74V192H19Z"/>
+    <path fill="#FFEFAC" d="M19 57Q19 28 44 28H91C109 28 114 49 133 49H212Q237 49 237 75Q235 52 212 52H133C113 52 108 31 91 31H44Q21 31 19 57"/>
+    <rect x="35" y="63" width="186" height="60" rx="13" fill="url(#paper)"/>
+    <use href="#face" fill="#1544AD" transform="translate(0 3)"/>
+    <use href="#face" fill="url(#pocket)"/>
+    <use href="#face" fill="url(#light)"/>
+    <path fill="#FFF" opacity=".4" d="M10 111Q9 93 27 93H116C135 93 137 77 157 77H229Q247 77 246 96Q245 80 229 80H157C138 80 136 96 116 96H27Q12 96 10 111"/>
+  </g>
+  <g id="monogram">
+    <path fill="#103BA7" opacity=".22" transform="translate(0 5)" d="M70 187V127Q70 116 81 116H88L128 156L168 116H175Q186 116 186 127V187Q186 197 176 197H162V154L136 180Q128 188 120 180L94 154V197H80Q70 197 70 187Z"/>
+    <path fill="url(#fold)" d="M70 187V128Q70 116 82 116H88L94 132V197H80Q70 197 70 187ZM162 197V132L168 116H174Q186 116 186 128V187Q186 197 176 197Z"/>
+    <path fill="url(#ribbon)" d="M70 132V128Q70 116 82 116H88L146 174L136 184Q128 192 120 184Z"/>
+    <path fill="#FFF" d="M110 174L168 116H174Q186 116 186 128V132L136 184Q128 192 120 184Z"/>
+  </g>
+</svg>

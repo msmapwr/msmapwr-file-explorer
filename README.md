@@ -1,4 +1,4 @@
-# Msmapwr File Explorer
+# <img src="Assets/MFE.svg" width="44" height="44" align="center" alt=""> Msmapwr File Explorer
 
 [![Windows release](https://github.com/msmapwr/msmapwr-file-explorer/actions/workflows/release.yml/badge.svg)](https://github.com/msmapwr/msmapwr-file-explorer/actions/workflows/release.yml)
 
@@ -151,6 +151,17 @@ Esc 关闭，未保存的编辑需确认放弃。其他二进制文件尝试显�
 | [Shared/Models/](Shared/Models/) | 两个程序共用的文件条目模型 |
 
 同一控件的 XAML、代码隐藏文件和分部类放在一起。两个工程都会编译 `Shared/` 下的 C# 和 XAML，因此共享代码应避免引用 `Explorer/` 下的类型。
+
+### 应用图标
+
+[主图标](Assets/MFE.svg) 用于常规尺寸，[小图标](Assets/MFE-small.svg) 用于 16 至 32 像素。两者都使用透明背景和正方形画布，请等比缩放。编辑 SVG 后，可在 PowerShell 中运行以下命令重新生成 ICO 和 Windows 清单所需的 PNG。常规构建直接使用已提交的资源，无需安装 Node.js。
+
+```powershell
+$tools = Join-Path $env:TEMP 'mfe-icon-tools'
+npm install --prefix $tools --ignore-scripts --no-audit --no-fund @resvg/resvg-js@2.6.2
+$env:NODE_PATH = Join-Path $tools 'node_modules'
+node scripts/Export-Icon.cjs
+```
 
 ## 本地开发
 

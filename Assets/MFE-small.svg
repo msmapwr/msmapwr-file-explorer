@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32"
+     role="img" aria-labelledby="title">
+  <title id="title">Msmapwr File Explorer</title>
+  <defs>
+    <linearGradient id="blue" x2=".8" y2="1">
+      <stop stop-color="#08C7FF"/>
+      <stop offset=".55" stop-color="#087FF2"/>
+      <stop offset="1" stop-color="#3131CA"/>
+    </linearGradient>
+  </defs>
+  <path fill="#FFB526" d="M2 18V6Q2 3 5 3H11C13 3 14 6 17 6H27Q30 6 30 9V18Z"/>
+  <rect x="4" y="8" width="24" height="9" rx="1.5" fill="#FFF"/>
+  <path fill="url(#blue)" d="M1 14Q.8 12 3 12H14C17 12 17 10 20 10H29Q31.2 10 31 12L30 26Q29.8 29 27 29H5Q2.2 29 2 26Z"/>
+  <path fill="#FFF" d="M8 25V16Q8 14 10 14H11L16 19L21 14H22Q24 14 24 16V25H20.5V19.5L17 23Q16 24 15 23L11.5 19.5V25Z"/>
+</svg>
