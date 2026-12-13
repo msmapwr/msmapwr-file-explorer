@@ -49,7 +49,8 @@ public sealed partial class MainPage : Page
         PreviewKeyDown += FileShortcut;
         Activate(false);
         Layout.SizeChanged += (_, _) => UpdateSidebar();
-        UpdateSidebar();
+        ApplyPreferences(ExplorerPreferences.Load(out var warning));
+        if (warning.Length != 0) Operation.Text = warning;
     }
 
     private void AddPlace(StackPanel list, string label, string glyph, string path)
@@ -84,18 +85,12 @@ public sealed partial class MainPage : Page
     private void UpdateSidebar() =>
         Sidebar.Visibility = !hideSidebar && Layout.ActualWidth >= 940 ? Visibility.Visible : Visibility.Collapsed;
 
-    private void ToggleSidebar(object sender, RoutedEventArgs args)
+    private void ToggleSidebar(object sender, RoutedEventArgs args) => ChangeSidebar();
+
+    private void ChangeSidebar()
     {
         hideSidebar = Sidebar.Visibility == Visibility.Visible;
         Sidebar.Visibility = hideSidebar ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    private void ToggleSplitKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        if (dialogOpen) return;
-        args.Handled = true;
-        Split.IsChecked = !IsSplit;
-        ApplyLayout();
     }
 
     private void ToggleSplit(object sender, RoutedEventArgs args) => ApplyLayout();
@@ -156,6 +151,7 @@ public sealed partial class MainPage : Page
     {
         var other = rightFocused ? LeftPane : RightPane;
         bool ready = !busy && !dialogOpen && Active.AddressConfirmed;
+        PaletteButton.IsEnabled = SettingsButton.IsEnabled = !busy && !dialogOpen;
         Create.IsEnabled = Paste.IsEnabled = ready;
         Cut.IsEnabled = ClipboardCopy.IsEnabled = ready && Active.CanTransfer;
         Recycle.IsEnabled = Cut.IsEnabled;
@@ -189,19 +185,6 @@ public sealed partial class MainPage : Page
 
     private void SearchClick(object sender, RoutedEventArgs args) => Search();
 
-    private void FilterShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        if (dialogOpen) return;
-        args.Handled = true;
-        Active.FocusFilter();
-    }
-
-    private void SearchShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        args.Handled = true;
-        Search();
-    }
-
     private async void Search()
     {
         var pane = Active;
@@ -209,11 +192,11 @@ public sealed partial class MainPage : Page
         dialogOpen = true;
         try
         {
-            var dialog = new SearchDialog(location) { XamlRoot = XamlRoot };
-            await dialog.ShowAsync();
+            var dialog = new SearchDialog(location);
+            await ShowDialog(dialog);
             if (dialog.Destination != null) await pane.Locate(dialog.Destination, dialog.SelectedPath);
         }
-        finally { dialogOpen = false; }
+        finally { dialogOpen = false; UpdateToolbar(); }
     }
 
     private void AdvancedClick(object sender, RoutedEventArgs args) => Transfer(Active, false, true);
@@ -231,13 +214,13 @@ public sealed partial class MainPage : Page
         options.Children.Add(verify);
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = "高级复制", Content = options,
+            Title = "高级复制", Content = options,
             PrimaryButtonText = "开始复制", CloseButtonText = "取消"
         };
         dialogOpen = true;
         try
         {
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            if (await ShowDialog(dialog) != ContentDialogResult.Primary)
             {
                 Operation.Text = "已取消复制。";
                 return;

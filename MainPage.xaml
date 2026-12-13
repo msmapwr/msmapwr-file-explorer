@@ -1,9 +1,6 @@
 <Page x:Class="MFE.MainPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:MFE" Loaded="Start">
     <Page.KeyboardAccelerators>
-        <KeyboardAccelerator Key="S" Modifiers="Control,Shift" Invoked="ToggleSplitKey"/>
-        <KeyboardAccelerator Key="F" Modifiers="Control,Shift" Invoked="FilterShortcut"/>
-        <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="SearchShortcut"/>
         <KeyboardAccelerator Key="L" Modifiers="Control" Invoked="EditActiveAddress"/>
         <KeyboardAccelerator Key="F5" Invoked="RefreshActive"/>
         <KeyboardAccelerator Key="F6" Invoked="SwitchPane"/>
@@ -12,8 +9,10 @@
         <CommandBar DefaultLabelPosition="Right" HorizontalAlignment="Left" Background="Transparent" IsSticky="True">
             <AppBarButton Icon="GlobalNavigationButton" Label="导航栏" Click="ToggleSidebar" IsCompact="True"/>
             <AppBarButton Icon="Home" Label="此电脑" Click="ComputerClick"/>
-            <AppBarToggleButton x:Name="Split" Icon="TwoPage" Label="双栏" Click="ToggleSplit" ToolTipService.ToolTip="切换单双栏 (Ctrl+Shift+S)"/>
-            <AppBarButton Icon="Find" Label="搜索" Click="SearchClick"/>
+            <AppBarToggleButton x:Name="Split" Icon="TwoPage" Label="双栏" Click="ToggleSplit"/>
+            <AppBarButton x:Name="SearchButton" Icon="Find" Label="搜索" Click="SearchClick"/>
+            <AppBarButton x:Name="PaletteButton" Icon="AllApps" Label="命令" Click="PaletteClick"/>
+            <AppBarButton x:Name="SettingsButton" Icon="Setting" Label="设置" Click="SettingsClick"/>
             <AppBarSeparator/>
             <AppBarButton x:Name="Create" Icon="Add" Label="新建">
                 <AppBarButton.Flyout>

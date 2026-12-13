@@ -21,14 +21,13 @@ public sealed partial class MainPage
         {
             var dialog = new ContentDialog
             {
-                XamlRoot = XamlRoot,
                 Title = $"将 {items.Length} 项移至回收站？",
                 Content = directory + "\n\n" + string.Join("\n", items.Take(5).Select(x => x.Name)) +
                     (items.Length > 5 ? "\n…" : "") + "\n\n若 Windows 提示永久删除，请取消操作。",
                 PrimaryButtonText = "移至回收站", CloseButtonText = "取消",
                 DefaultButton = ContentDialogButton.Close
             };
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            if (await ShowDialog(dialog) != ContentDialogResult.Primary) return;
             busy = true;
             var batch = await Task.Run(() => RecycleBatch.Delete(items));
             if (batch.Count > 0) undoBatch = batch;

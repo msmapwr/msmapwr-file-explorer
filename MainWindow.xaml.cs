@@ -23,6 +23,17 @@ public sealed partial class MainWindow : Window
 
         // Navigate the root frame to the main page on startup.
         RootFrame.Navigate(typeof(MainPage));
+        ((MainPage)RootFrame.Content).ApplyWindowTheme = theme =>
+        {
+            WindowRoot.RequestedTheme = theme;
+            ThemeBackground.Visibility = theme == ElementTheme.Default ? Visibility.Collapsed : Visibility.Visible;
+            AppWindow.TitleBar.ButtonForegroundColor = theme switch
+            {
+                ElementTheme.Dark => Microsoft.UI.Colors.White,
+                ElementTheme.Light => Microsoft.UI.Colors.Black,
+                _ => null
+            };
+        };
         AppWindow.Closing += (_, args) =>
         {
             if (RootFrame.Content is MainPage page && page.ProtectTransferOnClose()) args.Cancel = true;

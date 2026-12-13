@@ -12,6 +12,8 @@ public sealed partial class BrowserPane
 
     internal Task Locate(string directory, string? path) => Navigate(directory, locate: path);
 
+    internal void SetFilterHint(string hint) => ToolTipService.SetToolTip(FilterButton, hint);
+
     internal void FocusFilter()
     {
         if (read != null || Location is null or Computer) return;

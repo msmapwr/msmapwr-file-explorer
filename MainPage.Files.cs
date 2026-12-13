@@ -154,7 +154,7 @@ public sealed partial class MainPage
         panel.Children.Add(warning);
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = title, Content = panel, PrimaryButtonText = "确定",
+            Title = title, Content = panel, PrimaryButtonText = "确定",
             CloseButtonText = "取消", DefaultButton = ContentDialogButton.Primary
         };
         dialog.Opened += (_, _) =>
@@ -178,7 +178,7 @@ public sealed partial class MainPage
         UpdateToolbar();
         try
         {
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            if (await ShowDialog(dialog) != ContentDialogResult.Primary) return;
             string name = input.Text;
             if (original?.Name == name) return;
             busy = true;

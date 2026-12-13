@@ -21,7 +21,7 @@
     <TextBox x:Name="FilterBox" Visibility="Collapsed" PlaceholderText="筛选当前目录" MaxLength="512"
              TextChanged="FilterChanged" KeyDown="FilterKey" AutomationProperties.Name="快速筛选"/>
     <Button x:Name="FilterButton" Grid.Column="1" Visibility="Collapsed" Style="{StaticResource SubtleButtonStyle}"
-            AutomationProperties.Name="筛选当前目录" ToolTipService.ToolTip="筛选当前目录 (Ctrl+Shift+F)" Click="ToggleFilter">
+            AutomationProperties.Name="筛选当前目录" Click="ToggleFilter">
      <FontIcon x:Name="FilterGlyph" Glyph="&#xE71C;" FontSize="15"/>
     </Button>
     <ComboBox x:Name="Sort" Grid.Column="2" SelectedIndex="0" SelectionChanged="SortChanged" AutomationProperties.Name="排序方式">

@@ -76,8 +76,8 @@ public sealed partial class MainPage
         UpdateToolbar();
         try
         {
-            var dialog = new MediaPreview(rows, list.SelectedIndex) { XamlRoot = XamlRoot };
-            await dialog.ShowAsync();
+            var dialog = new MediaPreview(rows, list.SelectedIndex);
+            await ShowDialog(dialog);
             if (pane.VisibleItems != rows) return;
             list.SelectedIndex = dialog.SelectedIndex;
             list.ScrollIntoView(rows[dialog.SelectedIndex]);
