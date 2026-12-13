@@ -1,12 +1,18 @@
-<Window x:Class="MFE.GitWindow"
+<UserControl x:Class="MFE.GitWorkspace"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:MFE" Title="Msmapwr Git">
-    <Window.SystemBackdrop><MicaBackdrop/></Window.SystemBackdrop>
+    xmlns:local="using:MFE">
     <Grid x:Name="Root" RowDefinitions="Auto,Auto,*,Auto">
         <TextBlock x:Name="AddedColor" Visibility="Collapsed" Foreground="{ThemeResource SystemFillColorSuccessBrush}"/>
         <TextBlock x:Name="RemovedColor" Visibility="Collapsed" Foreground="{ThemeResource SystemFillColorCriticalBrush}"/>
-        <TitleBar x:Name="Caption" Title="Msmapwr Git"/>
+        <Grid Margin="20,6,20,8" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
+            <Button x:Name="BackToFiles" Content="返回文件" Click="ReturnClick" Visibility="Collapsed"/>
+            <TextBlock Grid.Column="1" Text="Msmapwr Git" Style="{ThemeResource SubtitleTextBlockStyle}" VerticalAlignment="Center"/>
+            <Button Grid.Column="2" Content="打开文件" Click="FileClick" ToolTipService.ToolTip="查看图片、播放媒体、预览或编辑文件"/>
+            <Button Grid.Column="3" x:Name="StopCommand" Content="中止命令" Click="StopClick" Visibility="Collapsed"/>
+            <Button Grid.Column="3" x:Name="Native" Content="Git 命令" Click="CommandClick"/>
+            <Button Grid.Column="4" x:Name="Terminal" Content="终端" Click="TerminalClick" ToolTipService.ToolTip="在仓库中打开交互式命令提示符"/>
+        </Grid>
         <ContentControl Grid.Row="1" x:Name="Tools" HorizontalContentAlignment="Stretch">
         <Grid Margin="20,4,20,12" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
             <Button x:Name="Browse" Click="BrowseClick" ToolTipService.ToolTip="选择仓库目录" AutomationProperties.Name="选择目录">
@@ -47,7 +53,10 @@
                 </Grid>
                 <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
                     <TextBlock x:Name="SectionTitle" Style="{ThemeResource SubtitleTextBlockStyle}" VerticalAlignment="Center"/>
-                    <Button x:Name="StageAll" Grid.Column="1" Content="全部暂存" Click="StageAllClick"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="PreviewFile" Content="预览工作区文件" Click="PreviewClick" IsEnabled="False"/>
+                        <Button x:Name="StageAll" Content="全部暂存" Click="StageAllClick"/>
+                    </StackPanel>
                     <Button x:Name="NewBranch" Grid.Column="1" Content="新建分支" Click="CreateBranch" Visibility="Collapsed"/>
                 </Grid>
                 <Grid Grid.Row="2" ColumnDefinitions="320,*" ColumnSpacing="12">
@@ -55,7 +64,7 @@
                         <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderThickness="1"
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" CornerRadius="8">
                             <Grid>
-                                <ListView x:Name="Rows" SelectionChanged="RowChanged" AutomationProperties.Name="仓库项目" Padding="4">
+                                <ListView x:Name="Rows" PreviewKeyDown="RowsKey" SelectionChanged="RowChanged" AutomationProperties.Name="仓库项目" Padding="4">
                                     <ListView.ItemTemplate>
                                         <DataTemplate x:DataType="local:GitRow">
                                             <StackPanel Padding="2,6" Spacing="4">
@@ -92,4 +101,4 @@
         <TextBlock x:Name="Status" Grid.Row="3" Margin="20,6,20,12" Text="请仅打开可信仓库。Git 可运行仓库配置的钩子与过滤器。"
                    TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
     </Grid>
-</Window>
+</UserControl>

@@ -43,7 +43,13 @@ internal sealed class GitRepository(string directory)
 
     internal Task<string> Run(params string[] args) => Execute(CancellationToken.None, false, args);
 
-    private async Task<string> Execute(CancellationToken token, bool preview, params string[] args)
+    private Task<string> Execute(CancellationToken token, bool preview, params string[] args) =>
+        Invoke(token, preview, args, null);
+
+    internal Task<string> NativeCommand(string arguments, CancellationToken token) =>
+        Invoke(token, false, [], arguments);
+
+    private async Task<string> Invoke(CancellationToken token, bool preview, string[] args, string? arguments)
     {
         var info = new ProcessStartInfo(Executable())
         {
@@ -56,7 +62,13 @@ internal sealed class GitRepository(string directory)
         info.Environment["GIT_TERMINAL_PROMPT"] = "0";
         info.Environment["GCM_INTERACTIVE"] = "never";
         info.Environment["LC_ALL"] = "C";
-        foreach (var arg in new[] { "--no-pager", "--literal-pathspecs", "-c", "core.quotepath=false", "-c", "color.ui=false" }.Concat(args))
+        if (arguments != null)
+        {
+            info.Environment["GIT_EDITOR"] = "false";
+            info.Environment["GIT_SEQUENCE_EDITOR"] = "false";
+            info.Arguments = arguments;
+        }
+        else foreach (var arg in new[] { "--no-pager", "--literal-pathspecs", "-c", "core.quotepath=false", "-c", "color.ui=false" }.Concat(args))
             info.ArgumentList.Add(arg);
 
         using var process = Process.Start(info) ?? throw new IOException("Git 未能启动。");
@@ -66,13 +78,19 @@ internal sealed class GitRepository(string directory)
             try { process.Kill(true); }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         });
-        int limit = preview ? 256 * 1024 : 8 * 1024 * 1024;
+        int limit = preview || arguments != null ? 256 * 1024 : 8 * 1024 * 1024;
         var output = Read(process.StandardOutput, limit, token);
-        var error = Read(process.StandardError, 4096, token);
+        var error = Read(process.StandardError, arguments == null ? 4096 : limit, token);
         await process.WaitForExitAsync(token).ConfigureAwait(false);
         var text = await output.ConfigureAwait(false);
         var message = await error.ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
+        if (arguments != null)
+        {
+            if (message.Length > limit) message = message[..limit] + "\n… 错误信息已截断";
+            var outputText = text.Length > limit ? text[..limit] + "\n… 输出已截断" : text;
+            return $"git · 退出码 {process.ExitCode}\n{outputText}\n{message}";
+        }
         if (process.ExitCode != 0 && !(process.ExitCode == 1 && args.Contains("--no-index")))
             throw new IOException(message.Trim() is { Length: > 0 } reason ? reason : $"Git 执行失败 ({process.ExitCode})");
         if (text.Length <= limit) return text;

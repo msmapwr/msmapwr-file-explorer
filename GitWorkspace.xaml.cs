@@ -7,37 +7,43 @@ using Windows.System;
 
 namespace MFE;
 
-public sealed partial class GitWindow : Window
+public sealed partial class GitWorkspace : UserControl
 {
     private GitRepository? repo;
     private CancellationTokenSource? preview;
     private bool working, closed;
     private int staged;
 
-    public GitWindow(string? initial, ElementTheme theme = ElementTheme.Default)
+    internal bool Working => working;
+    internal event Action? ReturnRequested;
+
+    public GitWorkspace(string? initial, ElementTheme theme = ElementTheme.Default, bool embedded = false)
     {
         InitializeComponent();
         Root.RequestedTheme = theme;
-        ExtendsContentIntoTitleBar = true;
-        SetTitleBar(Caption);
+        if (embedded) BackToFiles.Visibility = Visibility.Visible;
         Location.TextChanged += (_, _) =>
         {
             if (!working && repo != null)
                 Nav.IsEnabled = string.Equals(Location.Text, repo.Root, StringComparison.OrdinalIgnoreCase);
         };
         Nav.SelectedItem = Changes;
-        AppWindow.Closing += (_, e) =>
-        {
-            if (!working) return;
-            e.Cancel = true;
-            Status.Text = "请等待 Git 操作完成。";
-        };
-        Closed += (_, _) => { closed = true; preview?.Cancel(); };
         if (!string.IsNullOrWhiteSpace(initial))
         {
             Location.Text = initial;
             Root.Loaded += OpenInitial;
         }
+    }
+
+    internal void Shutdown()
+    {
+        closed = true;
+        preview?.Cancel();
+    }
+
+    private void ReturnClick(object sender, RoutedEventArgs e)
+    {
+        if (!working) ReturnRequested?.Invoke();
     }
 
     private void OpenInitial(object sender, RoutedEventArgs e)
@@ -50,6 +56,7 @@ public sealed partial class GitWindow : Window
     {
         if (working || closed) return;
         working = true;
+        Native.IsEnabled = Terminal.IsEnabled = BackToFiles.IsEnabled = false;
         Tools.IsEnabled = Nav.IsEnabled = WelcomeButton.IsEnabled = false;
         Progress.Visibility = Visibility.Visible;
         Status.Text = "Git 正在处理…";
@@ -59,6 +66,7 @@ public sealed partial class GitWindow : Window
         {
             ToolTipService.SetToolTip(Status, Status.Text);
             Progress.Visibility = Visibility.Collapsed;
+            Native.IsEnabled = Terminal.IsEnabled = BackToFiles.IsEnabled = true;
             Tools.IsEnabled = WelcomeButton.IsEnabled = true;
             Nav.IsEnabled = repo == null || string.Equals(Location.Text, repo.Root, StringComparison.OrdinalIgnoreCase);
             working = false;
@@ -76,7 +84,7 @@ public sealed partial class GitWindow : Window
     {
         try
         {
-            var picker = new Microsoft.Windows.Storage.Pickers.FolderPicker(AppWindow.Id);
+            var picker = new Microsoft.Windows.Storage.Pickers.FolderPicker(XamlRoot.ContentIslandEnvironment.AppWindowId);
             var result = await picker.PickSingleFolderAsync();
             if (result == null || closed) return;
             Location.Text = result.Path;
@@ -119,7 +127,6 @@ public sealed partial class GitWindow : Window
         Location.Text = next.Root;
         RepoTitle.Text = new DirectoryInfo(next.Root).Name;
         ToolTipService.SetToolTip(RepoTitle, next.Root);
-        Caption.Subtitle = RepoTitle.Text;
         Welcome.Visibility = Visibility.Collapsed;
         Nav.Visibility = Visibility.Visible;
         Nav.SelectedItem = Changes;
@@ -144,7 +151,8 @@ public sealed partial class GitWindow : Window
         Diff.Blocks.Clear();
         CommitArea.Visibility = changes ? Visibility.Visible : Visibility.Collapsed;
         RowAction.Visibility = changes || branches ? Visibility.Visible : Visibility.Collapsed;
-        StageAll.Visibility = changes ? Visibility.Visible : Visibility.Collapsed;
+        PreviewFile.IsEnabled = false;
+        PreviewFile.Visibility = StageAll.Visibility = changes ? Visibility.Visible : Visibility.Collapsed;
         StageAll.IsEnabled = !git.Conflict && staged < git.Changes.Count;
         NewBranch.Visibility = branches ? Visibility.Visible : Visibility.Collapsed;
         NewBranch.IsEnabled = !git.Unborn && git.Changes.Count == 0;
@@ -179,6 +187,7 @@ public sealed partial class GitWindow : Window
         preview?.Cancel();
         if (repo == null || Rows.SelectedItem is not GitRow row) return;
         bool changes = ReferenceEquals(Nav.SelectedItem, Changes);
+        PreviewFile.IsEnabled = changes;
         RowAction.IsEnabled = changes ? !repo.Conflict : repo.Changes.Count == 0 && !row.Detail.StartsWith("当前分支");
         if (changes) RowAction.Content = row.Staged ? "取消暂存" : "暂存";
         DetailTitle.Text = row.Title;

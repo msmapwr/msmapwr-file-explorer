@@ -34,8 +34,28 @@ public sealed partial class MainWindow : Window
                 _ => null
             };
         };
+        ((MainPage)RootFrame.Content).LaunchGit = path =>
+        {
+            if (GitHost.Content != null) return;
+            var git = new GitWorkspace(path, WindowRoot.RequestedTheme, true);
+            git.ReturnRequested += () =>
+            {
+                git.Shutdown();
+                GitHost.Content = null;
+                GitHost.Visibility = Visibility.Collapsed;
+                RootFrame.IsEnabled = true;
+                RootFrame.Visibility = Visibility.Visible;
+                RootFrame.Focus(FocusState.Programmatic);
+            };
+            RootFrame.IsEnabled = false;
+            RootFrame.Visibility = Visibility.Collapsed;
+            GitHost.Content = git;
+            GitHost.Visibility = Visibility.Visible;
+        };
+        Closed += (_, _) => (GitHost.Content as GitWorkspace)?.Shutdown();
         AppWindow.Closing += (_, args) =>
         {
+            if (GitHost.Content is GitWorkspace { Working: true }) args.Cancel = true;
             if (RootFrame.Content is MainPage page && page.ProtectTransferOnClose()) args.Cancel = true;
         };
     }

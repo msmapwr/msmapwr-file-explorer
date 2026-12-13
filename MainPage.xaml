@@ -11,6 +11,7 @@
             <AppBarButton Icon="Home" Label="此电脑" Click="ComputerClick"/>
             <AppBarToggleButton x:Name="Split" Icon="TwoPage" Label="双栏" Click="ToggleSplit"/>
             <AppBarButton x:Name="SearchButton" Icon="Find" Label="搜索" Click="SearchClick"/>
+            <AppBarButton x:Name="PreviewButton" Icon="View" Label="预览" Click="PreviewClick" ToolTipService.ToolTip="预览所选文件，或选择文件打开"/>
             <AppBarButton x:Name="GitButton" Label="Git" Click="GitClick" ToolTipService.ToolTip="在 Msmapwr Git 中打开">
                 <AppBarButton.Icon><FontIcon Glyph="&#xE8A6;"/></AppBarButton.Icon>
             </AppBarButton>

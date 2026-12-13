@@ -99,7 +99,7 @@ public sealed partial class MainPage
         if (Rename.IsEnabled)
         {
             actions.Add(new("重命名", "F2", () => RequestName(NameOperation.Rename)));
-            if (pane.FileList.SelectedItem is FileEntry { IsMedia: true })
+            if (pane.FileList.SelectedItem is FileEntry { Folder: false })
                 actions.Add(new("预览", "Space", () => PreviewMedia(pane)));
         }
         if (Cut.IsEnabled)
@@ -120,12 +120,14 @@ public sealed partial class MainPage
 
     private void GitClick(object sender, RoutedEventArgs args) => OpenGit();
 
+    internal Action<string?> LaunchGit { get; set; } = null!;
+
     private void OpenGit()
     {
         var path = Active.AddressConfirmed ? Active.Location : null;
         if (Active.SelectionCount == 1 && Active.FileList.SelectedItem is FileEntry { Folder: true } folder && path != null)
             path = folder.Path;
-        new GitWindow(path, preferences.Theme).Activate();
+        if (!busy && !dialogOpen) LaunchGit(path == BrowserPane.Computer ? null : path);
     }
 
     private void PaletteClick(object sender, RoutedEventArgs args) => ShowPalette();

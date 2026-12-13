@@ -7,21 +7,6 @@ using Windows.System;
 
 namespace MFE;
 
-public sealed record FileEntry(string Path, string Name, bool Folder, long Size, DateTime Modified)
-{
-    private static readonly HashSet<string> Videos = new(StringComparer.OrdinalIgnoreCase)
-        { ".mp4", ".mov", ".mkv", ".avi", ".webm" };
-    private static readonly HashSet<string> Pictures = new(StringComparer.OrdinalIgnoreCase)
-        { ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".heic" };
-    private ReadOnlySpan<char> Extension => System.IO.Path.GetExtension(Name.AsSpan());
-    public bool IsVideo => !Folder && Videos.GetAlternateLookup<ReadOnlySpan<char>>().Contains(Extension);
-    public bool IsMedia => IsVideo || !Folder && Pictures.GetAlternateLookup<ReadOnlySpan<char>>().Contains(Extension);
-    public string ModifiedText => Modified.ToLocalTime().ToString("g");
-    public string Glyph => Folder ? "\uE8B7" : "\uE7C3";
-    public string Detail => Folder ? "文件夹" : Size < 1024 ? $"{Size} B" : $"{Size / 1024d:N0} KB";
-    public override string ToString() => Name;
-}
-
 public sealed partial class BrowserPane : UserControl
 {
     private readonly List<string> history = [];
@@ -416,7 +401,7 @@ public sealed partial class BrowserPane : UserControl
     private async void ListKey(object sender, KeyRoutedEventArgs e)
     {
         if (e.Key == VirtualKey.Space && AddressConfirmed && SelectionCount == 1 &&
-            Entries.SelectedItem is FileEntry { IsMedia: true } &&
+            Entries.SelectedItem is FileEntry { Folder: false } &&
             !Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control)
                 .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down))
         {

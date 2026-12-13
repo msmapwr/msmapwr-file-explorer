@@ -67,27 +67,39 @@ public sealed partial class MainPage
         args.DragUIOverride.Caption = $"{(move ? "移动" : "复制")} {source.Items.Length} 项到 {pane.Location}";
     }
 
-    private async void PreviewMedia(BrowserPane pane)
+    private async void PreviewClick(object sender, RoutedEventArgs e)
+    {
+        if (busy || dialogOpen) return;
+        if (Active.SelectionCount == 1 && Active.FileList.SelectedItem is FileEntry { Folder: false })
+            PreviewMedia(Active);
+        else
+        {
+            try { await MediaPreview.PickAsync(this); }
+            catch (Exception ex) { Operation.Text = ex.Message; }
+        }
+    }
+
+    private void PreviewMedia(BrowserPane pane)
     {
         if (dialogOpen || busy || !pane.AddressConfirmed || pane.SelectionCount != 1) return;
         var rows = pane.VisibleItems;
         var list = pane.FileList;
-        dialogOpen = true;
-        UpdateToolbar();
+        int selected = list.SelectedIndex;
+        if (selected < 0 || rows[selected].Folder) return;
         try
         {
-            var dialog = new MediaPreview(rows, list.SelectedIndex);
-            await ShowDialog(dialog);
-            if (pane.VisibleItems != rows) return;
-            list.SelectedIndex = dialog.SelectedIndex;
-            list.ScrollIntoView(rows[dialog.SelectedIndex]);
-            list.UpdateLayout();
-            if (list.ContainerFromIndex(dialog.SelectedIndex) is ListViewItem row)
-                row.Focus(FocusState.Keyboard);
-            else list.Focus(FocusState.Keyboard);
+            var viewer = new MediaPreview(rows, selected, ActualTheme);
+            viewer.Closed += (_, _) =>
+            {
+                if (!IsLoaded || !IsEnabled || pane.VisibleItems != rows || list.SelectedIndex != selected ||
+                    pane.SelectionCount != 1 || pane != Active || dialogOpen) return;
+                list.SelectedIndex = viewer.SelectedIndex;
+                list.ScrollIntoView(rows[viewer.SelectedIndex]);
+                list.Focus(FocusState.Keyboard);
+            };
+            viewer.Activate();
         }
         catch (Exception error) { Operation.Text = $"预览失败。{error.Message}"; }
-        finally { dialogOpen = false; UpdateToolbar(); }
     }
 
     private void ShowFileMenu(BrowserPane pane, ContextRequestedEventArgs args)
@@ -130,7 +142,7 @@ public sealed partial class MainPage
         if (items.Length != 0)
         {
             if (items.Length == 1) Add("打开", () => _ = pane.Open(items[0]), "Enter");
-            if (items.Length == 1 && items[0].IsMedia) Add("预览", () => PreviewMedia(pane), "Space");
+            if (items.Length == 1 && !items[0].Folder) Add("预览", () => PreviewMedia(pane), "Space");
             Add("剪切", () => PutFilesOnClipboard(true), "Ctrl+X");
             Add("复制", () => PutFilesOnClipboard(false), "Ctrl+C");
             if (items.Length == 1) Add("重命名", () => RequestName(NameOperation.Rename), "F2");
