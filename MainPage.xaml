@@ -11,6 +11,9 @@
             <AppBarButton Icon="Home" Label="此电脑" Click="ComputerClick"/>
             <AppBarToggleButton x:Name="Split" Icon="TwoPage" Label="双栏" Click="ToggleSplit"/>
             <AppBarButton x:Name="SearchButton" Icon="Find" Label="搜索" Click="SearchClick"/>
+            <AppBarButton x:Name="GitButton" Label="Git" Click="GitClick" ToolTipService.ToolTip="在 Msmapwr Git 中打开">
+                <AppBarButton.Icon><FontIcon Glyph="&#xE8A6;"/></AppBarButton.Icon>
+            </AppBarButton>
             <AppBarButton x:Name="PaletteButton" Icon="AllApps" Label="命令" Click="PaletteClick"/>
             <AppBarButton x:Name="SettingsButton" Icon="Setting" Label="设置" Click="SettingsClick"/>
             <AppBarSeparator/>

@@ -4,14 +4,36 @@
 
 面向 Windows 11 x64 的 WinUI 3 文件管理器。启动时以单栏打开「此电脑」。按 Ctrl+Shift+S 可打开双栏，同时查看源目录和目标目录。支持按文件名搜索、差分复制和可选的 SHA-256 校验。
 
+## Msmapwr Git
+
+**可以单独使用。** 下载 `Msmapwr-Git-v版本号-win-x64.zip`，完整解压后运行 `MsmapwrGit.exe`。无需安装文件管理器。两个程序都使用下方的共享运行库，Git 功能另需 [Git for Windows](https://git-scm.com/download/win) 并确保 `git.exe` 位于 PATH。
+
+界面参考 [FluentHub](https://github.com/FluentHub/FluentHub) 的 Fluent 风格，采用 WinUI 3、Mica 和左侧导航。可以从文件管理器工具栏的「Git」或命令面板的「打开 Msmapwr Git」进入。单选文件夹时打开该目录，否则使用当前栏。也可以直接指定仓库或子目录。
+
+```powershell
+.\MsmapwrGit.exe "D:\Projects\Example"
+```
+
+| 操作 | 用法 |
+| --- | --- |
+| 打开 | 选择可信目录，或输入路径按 Enter。子目录会定位到仓库根目录 |
+| 初始化和克隆 | 输入已有目录路径后点击「初始化」，或选空目录并点击「克隆」输入 HTTPS 地址 |
+| 查看差异 | 在「更改」中选择文件。部分暂存的文件分别显示工作区和暂存区差异 |
+| 暂存与提交 | 按文件暂存、取消暂存，或确认后全部暂存。输入说明并确认后，提交当前仓库的全部暂存内容 |
+| 提交历史 | 查看最近 150 个提交，选择一项查看作者、时间和补丁 |
+| 本地分支 | 工作区干净且已有提交时可创建并切换分支，或选择其他本地分支切换 |
+| 同步 | 抓取远端更新，确认后仅快进拉取，或推送到当前分支已配置的上游 |
+
+请只打开可信仓库，Git 操作可能执行本地钩子和过滤器。提交需要 Git 已配置用户姓名与邮箱，远端操作使用本机已有凭据。客户端不保存密码，不提供强推和硬重置。遇到冲突请先在外部处理，再点「刷新」。每个差异最多显示 2,000 行或约 256K 字符，仓库列表命令输出上限为 8 Mi 个字符。
+
 ## 下载与运行
 
-1. 在 [Releases](https://github.com/msmapwr/msmapwr-file-explorer/releases) 中下载以 `win-x64.zip` 结尾的版本包。主分支的测试包位于 [Actions](https://github.com/msmapwr/msmapwr-file-explorer/actions/workflows/release.yml) 成功运行记录的 Artifacts 区域。
-2. 首次使用前确认已安装 [.NET 11 Runtime x64](https://dotnet.microsoft.com/en-us/download/dotnet/11.0) 和 [Windows App Runtime 2.7 x64](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads)。压缩包不含这两个运行库。完整解压到独立目录，保留所有 DLL 和资源，运行 `MFE.exe`。
+1. 在 [Releases](https://github.com/msmapwr/msmapwr-file-explorer/releases) 中按需下载 `Msmapwr-File-Explorer-*-win-x64.zip` 或 `Msmapwr-Git-*-win-x64.zip`。主分支的测试包位于 [Actions](https://github.com/msmapwr/msmapwr-file-explorer/actions/workflows/release.yml) 成功运行记录的 Artifacts 区域。
+2. 首次使用前确认已安装 [.NET 11 Runtime x64](https://dotnet.microsoft.com/en-us/download/dotnet/11.0) 和 [Windows App Runtime 2.7 x64](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads)。压缩包不含这两个运行库。完整解压到独立目录，保留所有 DLL 和资源，运行 `MFE.exe` 或 `MsmapwrGit.exe`。
 3. 如需核对下载完整性，在下载目录运行下列命令，将输出与同名 `.zip.sha256` 文件中的第一列比对。当前版本包未做代码签名。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\Msmapwr-File-Explorer-v*-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\Msmapwr-*-v*-win-x64.zip
 ```
 
 ## 单栏与双栏
@@ -105,9 +127,10 @@ Get-FileHash -Algorithm SHA256 .\Msmapwr-File-Explorer-v*-win-x64.zip
 dotnet build -p:Platform=x64
 winapp run . --arch x64 --devtools off
 winapp run . -c Release --arch x64 --devtools off
+winapp run ./GitApp/MsmapwrGit.csproj -c Release --arch x64 --devtools off
 ```
 
-使用 PowerShell 7 构建框架依赖包。下例版本号仅用于演示，输出路径为 `artifacts/dist`。
+使用 PowerShell 7 分别构建文件管理器和 Git 客户端的框架依赖包。下例版本号仅用于演示，输出路径为 `artifacts/dist`。
 
 ```powershell
 ./.github/publish.ps1 -Version 1.2.3
@@ -119,7 +142,7 @@ winapp run . -c Release --arch x64 --devtools off
 
 ## 自动发布
 
-推送到 `main` 时，GitHub Actions 构建 Windows x64 框架依赖包并上传测试产物。推送形如 `v1.2.3` 的正式版本标签时，工作流额外核对 SHA-256，生成发布说明并创建 GitHub Release。手动运行时选择分支可只做构建验证。已有公开版本会跳过，遇到同名草稿会停止供维护者检查。
+推送到 `main` 时，GitHub Actions 构建 Windows x64 框架依赖包并分别上传 MFE-win-x64 和 Msmapwr-Git-win-x64 两份测试产物。推送形如 `v1.2.3` 的正式版本标签时，工作流额外核对 SHA-256，生成发布说明并创建 GitHub Release。手动运行时选择分支可只做构建验证。已有公开版本会跳过，遇到同名草稿会停止供维护者检查。
 
 ```powershell
 git tag -a v1.2.3 -m "Msmapwr File Explorer 1.2.3"

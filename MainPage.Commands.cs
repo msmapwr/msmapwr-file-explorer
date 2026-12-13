@@ -80,6 +80,7 @@ public sealed partial class MainPage
         if (pane.Location is not null and not BrowserPane.Computer) AddShortcut(Shortcut.Filter);
         AddShortcut(Shortcut.Split);
         AddShortcut(Shortcut.Settings);
+        actions.Add(new("打开 Msmapwr Git", "", OpenGit));
         actions.Add(new("此电脑", "", () => pane.OpenLocation(BrowserPane.Computer)));
         actions.Add(new("编辑地址", "Ctrl+L", pane.FocusAddress));
         actions.Add(new("刷新", "F5", () => _ = pane.Refresh()));
@@ -115,6 +116,16 @@ public sealed partial class MainPage
             actions.Add(new("高级复制", "", () => Transfer(pane, false, true)));
         }
         return actions;
+    }
+
+    private void GitClick(object sender, RoutedEventArgs args) => OpenGit();
+
+    private void OpenGit()
+    {
+        var path = Active.AddressConfirmed ? Active.Location : null;
+        if (Active.SelectionCount == 1 && Active.FileList.SelectedItem is FileEntry { Folder: true } folder && path != null)
+            path = folder.Path;
+        new GitWindow(path, preferences.Theme).Activate();
     }
 
     private void PaletteClick(object sender, RoutedEventArgs args) => ShowPalette();
