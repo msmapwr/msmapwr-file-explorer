@@ -9,7 +9,7 @@ namespace MFE;
 
 internal sealed class PreviewDocument
 {
-    private const int Limit = 1024 * 1024;
+    internal const int Limit = 1024 * 1024;
     private byte[] original = [];
     private Encoding encoding = new UTF8Encoding(false, true);
     private string newline = Environment.NewLine;
@@ -34,6 +34,11 @@ internal sealed class PreviewDocument
         if (file.Length > Limit || ext is ".exe" or ".dll" or ".lnk" or ".msi" or ".sys") return null;
         var bytes = new byte[(int)file.Length];
         file.ReadExactly(bytes);
+        return DecodeText(path, bytes);
+    }
+
+    internal static PreviewDocument? DecodeText(string path, byte[] bytes)
+    {
         var doc = new PreviewDocument { original = bytes };
         if (bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble)) doc.encoding = new UTF8Encoding(true, true);
         else if (bytes.AsSpan().StartsWith(Encoding.Unicode.Preamble)) doc.encoding = new UnicodeEncoding(false, true, true);

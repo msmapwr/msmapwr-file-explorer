@@ -6,6 +6,8 @@ namespace MFE;
 
 public sealed record GitRow(string Title, string Detail, string Id, bool Staged = false)
 {
+    internal bool TextConflictCandidate => Id is "UU" or "AA";
+    internal bool Unmerged => TextConflictCandidate || Id is "DD" or "AU" or "UA" or "DU" or "UD";
     public override string ToString() => Title;
 }
 
@@ -15,7 +17,8 @@ internal sealed class GitRepository(string directory)
     internal string Branch { get; private set; } = "";
     internal bool Unborn { get; private set; }
     internal List<GitRow> Changes { get; private set; } = [];
-    internal bool Conflict { get; private set; }
+    internal int ConflictCount { get; private set; }
+    internal bool Conflict => ConflictCount > 0;
 
     private static string Executable()
     {
@@ -121,21 +124,31 @@ internal sealed class GitRepository(string directory)
         Branch = fields[0][3..];
         Unborn = Branch.StartsWith("No commits yet on ", StringComparison.Ordinal);
         List<GitRow> rows = [];
-        Conflict = false;
         foreach (var field in fields.Skip(1))
         {
             var path = field[3..];
             var code = field[..2];
-            if (code.Contains('U') || code is "AA" or "DD")
+            var conflict = code switch
             {
-                Conflict = true;
-                rows.Add(new(path, "冲突", code));
+                "UU" => "双方修改",
+                "AA" => "双方新增",
+                "UD" => "对方删除",
+                "DU" => "我方删除",
+                "DD" => "双方删除",
+                "AU" => "我方新增",
+                "UA" => "对方新增",
+                _ => null
+            };
+            if (conflict != null)
+            {
+                rows.Add(new(path, "冲突 · " + conflict, code));
                 continue;
             }
             if (code[0] is not (' ' or '?')) rows.Add(new(path, "已暂存 · " + Describe(code[0]), code, true));
             if (code[1] != ' ') rows.Add(new(path, code == "??" ? "未跟踪" : "工作区 · " + Describe(code[1]), code));
         }
-        Changes = rows.OrderByDescending(row => row.Staged).ToList();
+        ConflictCount = rows.Count(row => row.Unmerged);
+        Changes = rows.OrderByDescending(row => row.Unmerged).ThenByDescending(row => row.Staged).ToList();
     }
 
     internal async Task<List<GitRow>> History()
@@ -167,6 +180,51 @@ internal sealed class GitRepository(string directory)
         if (row.Id == "??") args.AddRange((string[])["--no-index", "--", "/dev/null", row.Title]);
         else args.AddRange((string[])["--", row.Title]);
         return Execute(token, true, args.ToArray());
+    }
+
+    internal async Task<string> ResolveText(GitRow row, Func<Task<bool>> confirm)
+    {
+        if (!row.TextConflictCandidate) return "请在终端处理此冲突。";
+        var path = Path.GetFullPath(row.Title, Root);
+        if (!File.Exists(path)) return "工作区文件不存在，请在终端处理。";
+        Task<string> Stages() => Run("ls-files", "-u", "-z", "--", row.Title);
+        var stages = await Stages();
+        var entries = stages.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        var expected = row.Id == "UU" ? "123" : "23";
+        if (entries.Length != expected.Length || entries.Where((entry, i) =>
+            !(entry.StartsWith("100644 ") || entry.StartsWith("100755 ")) ||
+            !entry.EndsWith($" {expected[i]}\t{row.Title}", StringComparison.Ordinal)).Any())
+            return "冲突状态已变化或涉及特殊文件，请在终端检查。";
+
+        var attr = await Run("check-attr", "-z", "conflict-marker-size", "--", row.Title);
+        var size = attr.Split('\0')[2];
+        int width = int.TryParse(size, out var n) && n > 0 ? Math.Min(n, 7) : 7;
+        string[] markers = "<=>|".Select(c => new string(c, width)).ToArray();
+        async Task<byte[]> ReadBytes(FileStream input)
+        {
+            if (input.Length > PreviewDocument.Limit || File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+                throw new IOException("请在终端处理链接或超过 1 MiB 的文件。");
+            var bytes = new byte[(int)input.Length];
+            await input.ReadExactlyAsync(bytes);
+            return bytes;
+        }
+
+        byte[] before;
+        using (var input = File.OpenRead(path)) before = await ReadBytes(input);
+        var doc = await Task.Run(() => PreviewDocument.DecodeText(path, before));
+        if (doc is not { Editable: true }) return "仅支持可编辑文本，请在终端处理此文件。";
+        using var lines = new StringReader(doc.Text);
+        while (lines.ReadLine() is { } line)
+            if (markers.Any(marker => line.StartsWith(marker, StringComparison.Ordinal)))
+                return "仍有疑似冲突标记，请按空格编辑并保存。若为正文，请在终端确认。";
+
+        if (!await confirm()) return "已取消，未暂存。";
+        using var locked = File.OpenRead(path);
+        var after = await ReadBytes(locked);
+        if (!before.AsSpan().SequenceEqual(after) || await Stages() != stages)
+            return "文件或冲突状态已变化，未暂存。请重新检查。";
+        await Run("add", "--", row.Title);
+        return $"已暂存 {row.Title}，请检查结果。";
     }
 
     internal Task<string> ToggleStage(GitRow row)

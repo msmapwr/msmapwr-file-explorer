@@ -166,11 +166,13 @@ public sealed partial class GitWorkspace : UserControl
         Rows.ItemsSource = rows;
         if (rows.Count > 0)
         {
-            int selected = changes && previous != null ? rows.FindIndex(item => item.Title == previous.Title) : -1;
+            int selected = changes && previous != null
+                ? rows.FindIndex(item => item.Title == previous.Title && (!previous.Unmerged || !git.Conflict || item.Unmerged))
+                : -1;
             Rows.SelectedIndex = Math.Max(0, selected);
             Rows.ScrollIntoView(Rows.SelectedItem);
         }
-        Status.Text = git.Conflict ? "存在冲突，请先在外部解决后刷新。" :
+        Status.Text = git.Conflict ? $"还有 {git.ConflictCount} 项冲突。按空格编辑文本，保存后逐项确认。删除和二进制冲突请用终端处理。" :
             branches && git.Changes.Count > 0 ? "请先处理工作区更改，再创建或切换分支。" :
             changes ? $"已暂存 {staged} 项   ·   未暂存 {rows.Count - staged} 项" :
             branches ? "选择分支查看最新提交。" : "显示最近 150 条提交。";
@@ -188,8 +190,13 @@ public sealed partial class GitWorkspace : UserControl
         if (repo == null || Rows.SelectedItem is not GitRow row) return;
         bool changes = ReferenceEquals(Nav.SelectedItem, Changes);
         PreviewFile.IsEnabled = changes;
-        RowAction.IsEnabled = changes ? !repo.Conflict : repo.Changes.Count == 0 && !row.Detail.StartsWith("当前分支");
-        if (changes) RowAction.Content = row.Staged ? "取消暂存" : "暂存";
+        RowAction.IsEnabled = changes ? !repo.Conflict || row.TextConflictCandidate : repo.Changes.Count == 0 && !row.Detail.StartsWith("当前分支");
+        if (changes)
+        {
+            PreviewFile.Content = row.TextConflictCandidate ? "打开冲突文件" : "预览工作区文件";
+            RowAction.Content = row.TextConflictCandidate ? "标记为已解决并暂存" :
+                row.Unmerged ? "请在终端处理" : row.Staged ? "取消暂存" : "暂存";
+        }
         DetailTitle.Text = row.Title;
         Diff.Blocks.Clear();
         DiffScroll.ChangeView(0, 0, null, true);
@@ -271,7 +278,7 @@ public sealed partial class GitWorkspace : UserControl
             try { await git.Refresh(); }
             catch { ClearRepo(); throw; }
             await Render();
-            if (message != null) Status.Text = message;
+            if (message != null) Status.Text = git.Conflict ? $"还有 {git.ConflictCount} 项冲突。{message}" : message;
         });
     }
 
@@ -282,6 +289,9 @@ public sealed partial class GitWorkspace : UserControl
         bool changes = ReferenceEquals(Nav.SelectedItem, Changes);
         await Update(async git =>
         {
+            if (changes && row.TextConflictCandidate)
+                return await git.ResolveText(row, async () => await Confirm("标记为已解决？",
+                    $"{git.Root}\n{row.Title}\n将暂存此文件在磁盘上的全部内容。请确认已保存修改并核对合并结果。", "确认暂存") != null);
             if (changes) await git.ToggleStage(row);
             else if (await Confirm("切换分支？", row.Title, "切换") != null)
                 await git.Run("switch", "--no-guess", "--", row.Title);
